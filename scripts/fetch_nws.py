@@ -55,11 +55,12 @@ def daily(periods):
             continue
         d = by.get(key)
         if d is None:
-            d = by[key] = {"date": key, "name": None, "hi": None, "lo": None, "short": None, "precipChance": None, "wind": None, "detail": None, "nightDetail": None}
+            d = by[key] = {"date": key, "name": None, "hi": None, "lo": None, "short": None, "precipChance": None, "precipDay": None, "precipNight": None, "wind": None, "detail": None, "nightDetail": None}
             days.append(d)
         pc = (p.get("probabilityOfPrecipitation") or {}).get("value")
         if pc is not None:
-            d["precipChance"] = max(pc, d["precipChance"] or 0)
+            d["precipChance"] = max(pc, d["precipChance"] or 0)  # the day or night worse of the two; precipDay and precipNight keep them apart so a night storm is not pinned on a daytime phrase
+            d["precipDay" if p.get("isDaytime") else "precipNight"] = pc
         if p.get("isDaytime"):
             d.update({"name": p["name"], "hi": p["temperature"], "short": p["shortForecast"], "wind": p.get("windSpeed"), "detail": p.get("detailedForecast")})
         else:

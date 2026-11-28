@@ -7,7 +7,7 @@ import UnplacedItems from './UnplacedItems.astro';
 import AirForecast from './AirForecast.astro';
 import { conditions, regionIds, fmtTime } from '../lib/conditions.js';
 import { statewide } from '../lib/statewide.js';
-import { airDetail, airForecastView, roadInfo, fireLinks, forestFireLinks, fireFacts, fireLinksFor, alertHref, alertGist, IDAHO511 } from '../lib/regionview.js';
+import { airDetail, airForecastView, roadInfo, roadSev, fireLinks, forestFireLinks, fireFacts, fireLinksFor, alertHref, alertGist, IDAHO511 } from '../lib/regionview.js';
 import { NOTES } from '../lib/site.js';
 const { topic } = Astro.props;
 const sw = statewide();
@@ -21,7 +21,7 @@ const m = META[topic];
 const updated = fmtTime(conditions.generatedAt, 'America/Boise');
 const clean = (t, n = 160) => { const x = (t ?? '').replace(/\s+/g, ' ').trim(); return x.length <= n ? x : x.slice(0, n).replace(/\s+\S*$/, '') + '…'; };
 const until = (a, tz) => (a.ends ? fmtTime(a.ends, tz) : 'further notice');
-const sev = (c) => (/closed|impass/i.test(c) ? 0 : /ice|icy|slick/i.test(c) ? 1 : /snow|pack|cover/i.test(c) ? 2 : 3);
+const sev = roadSev;
 // One block per region: {id, name, chip, items:[...]}. Each topic fills `items` with plain objects the template prints.
 const blocks = regionIds.map((id) => {
   const r = conditions.regions[id], tz = r.tz;
@@ -34,8 +34,8 @@ const blocks = regionIds.map((id) => {
     if (!info.live) b.note = 'Road data is not available right now.';
     b.items = [
       ...info.hwy.map((c) => ({ head: c.name, tag: c.unplanned ? 'Unplanned closure' : 'Planned closure', tagCls: c.unplanned ? 'tag-red' : '', tail: c.description ? `: ${clean(c.description, 110)}` : '' })),
-      ...info.passes.filter((p) => p.cond && sev(p.cond) < 3).map((p) => ({ head: p.name, tail: `${p.highway ? ` (${p.highway})` : ''}: ${p.cond}` })),
-      ...info.winter.filter((g) => sev(g.condition) < 3).slice(0, 8).map((g) => ({ head: g.name, tail: `: ${g.condition}${g.n > 1 ? ` (${g.n} segments)` : ''}` })),
+      ...info.passes.filter((p) => p.cond && sev(p.cond) < 4).map((p) => ({ head: p.name, tail: `${p.highway ? ` (${p.highway})` : ''}: ${p.cond}` })),
+      ...info.winter.filter((g) => sev(g.condition) < 4).map((g) => ({ head: g.name, tail: `: ${g.condition}${g.n > 1 ? ` (${g.n} segments)` : ''}` })),
     ];
   } else if (topic === 'air') {
     b.items = r.air.points.filter((p) => p.aqi?.status === 'fresh' && p.aqi.value !== null).sort((x, y) => y.aqi.value - x.aqi.value).map((p) => ({ head: p.name, aqi: p.aqi.value, tail: `${p.category ? ` ${p.category}` : ''}${airDetail(p) ? ` · ${airDetail(p)}` : ''}` }));

@@ -77,7 +77,7 @@ const bigFire = activeFires.some((f) => (f.acres ?? 1000) >= 100);  // under 100
           </article>
           {sw.snowSeason ? (
           <article class="state-card">
-            <h3>Snow <span class={`chip ${sw.snowView.gainers.length ? 'green' : 'gray'}`}>{sw.snowView.gainers.length ? 'Gains overnight' : sw.snowView.any ? 'No big gains' : 'No readings'}</span></h3>
+            <h3>Snow <span class={`chip ${sw.snowView.gainers.length ? 'green' : 'gray'}`}>{sw.snowView.gainers.length ? 'Gains in 24 h' : sw.snowView.any ? 'No big gains' : 'No readings'}</span></h3>
             {sw.snowView.gainers.length ? <ul class="alert-items">{sw.snowView.gainers.map((g) => <li><a href={`/${g.regionId}/`}>{g.name} {signedIn(g.gain)} in</a><small>{g.regionName}. {g.depth} in deep</small></li>)}</ul>
               : <p class="state-lead">{sw.snowView.any ? 'No SNOTEL station gained 1 in or more in the last 24 hours.' : 'No fresh SNOTEL readings.'}</p>}
             {sw.snowView.deepest && <p class="state-more">Deepest: {sw.snowView.deepest.name} ({sw.snowView.deepest.regionName}), {sw.snowView.deepest.depth} in.</p>}

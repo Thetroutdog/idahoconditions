@@ -46,6 +46,8 @@ const BOISE_NOW = new Date();
 export const month = Number(BOISE_NOW.toLocaleString('en-US', { timeZone: 'America/Boise', month: 'numeric' }));
 export const monthName = BOISE_NOW.toLocaleString('en-US', { timeZone: 'America/Boise', month: 'long' });
 
+// Trail activities are not shut for the winter (low trails and the Boise foothills stay usable), so their out-of-season label reads "Low season", not "Off season".
+const lowWord = (slug) => (slug === 'hike' || slug === 'mtb' ? 'Low season' : 'Off season');
 // 'in' | 'pre' | 'low'
 export function seasonState(slug, m = month) {
   if (IN_SEASON[slug]?.includes(m)) return 'in';
@@ -72,9 +74,11 @@ export function hubActivities(region) {
 // data/peaks.json: backcountry peaks. Their snow figures come from nearby SNOTEL stations (conditions.regions[r].peaks[spot id]), never from the peak itself.
 const peakFacts = Object.fromEntries((readJson('peaks.json', { peaks: [] }).peaks ?? []).map((p) => [p.id, p]));
 const nf = (n) => n.toLocaleString('en-US');
+const PEAK_MAX_MI = 10; // a station farther than this from the peak says little about it (another range, another valley): the peak line shows none instead
 function peakView(spot, fl, o) {
   const pk = peakFacts[spot.id];
-  const sts = conditions.regions[spot.region]?.peaks?.[spot.id] ?? [];
+  const all = conditions.regions[spot.region]?.peaks?.[spot.id] ?? [];
+  const sts = all.filter((s) => s.distanceMi != null && s.distanceMi <= PEAK_MAX_MI);
   if (!pk) return null;
   const parts = sts.map((s) => {
     const gap = s.feetBelowSummit, rel = gap >= 0 ? `${nf(gap)} ft below summit` : `${nf(-gap)} ft above summit`;
@@ -89,7 +93,7 @@ function peakView(spot, fl, o) {
   let tail = '';
   if (o?.elev) { const gap = pk.elevationFt - o.elev; tail = ` The NWS forecast is for a point at about ${nf(o.elev)} ft${gap > 300 ? `, ${nf(gap)} ft below the summit` : ''}, not the summit.`; }
   const road = pk.highway ? ` Highway conditions: see Idaho 511 (${pk.highway}).` : '';
-  const text = `${parts.join(' ')}${parts.length ? ' This is not a reading on the peak.' : 'No nearby station reading yet.'}${o?.mountain && fl ? ` ${fl}` : ''}${tail}${road}${pk.avalancheNote ? ` ${pk.avalancheNote}` : ''}`; // a region-level forecast point (valley town) is never shown for a peak: only the forecast at the peak's own coordinates
+  const text = `${parts.join(' ')}${parts.length ? ' This is not a reading on the peak.' : all.length ? `No SNOTEL station within ${PEAK_MAX_MI} mi of this peak.` : 'No nearby station reading yet.'}${o?.mountain && fl ? ` ${fl}` : ''}${tail}${road}${pk.avalancheNote ? ` ${pk.avalancheNote}` : ''}`; // a region-level forecast point (valley town) is never shown for a peak: only the forecast at the peak's own coordinates
   return { metric, text, pill: { text: parts.length ? 'Nearby station' : 'Forecast only', cls: 'muted' } };
 }
 
@@ -111,7 +115,7 @@ function areaView(spot, fl, o) {
     const d = s.depth;
     if (!d || d.value === null || d.status === 'missing') return `${where}: no current reading.`;
     const ch = s.depthChange24h;
-    const chg = ch && ch.value !== null && ch.status !== 'missing' && !ch.suspect && ch.value !== 0 ? `, ${ch.value > 0 ? '+' : ''}${ch.value} in in 24 h` : '';
+    const chg = ch && ch.value !== null && ch.status !== 'missing' && !ch.suspect && ch.value !== 0 ? `, ${ch.value > 0 ? '+' : '\u2212'}${Math.abs(ch.value)} in over 24 h` : '';
     return `${where}: ${d.value} in snow depth${chg}${d.status === 'stale' ? ' (reading delayed)' : ''}.`;
   });
   const first = sts[0]?.depth;
@@ -213,6 +217,8 @@ export function spotView(spot, tz) {
   const state = seasonState(spot.activity);
   const rd = readingFor(spot);
   const o = outlook(spot);
+  // A forecast taken at the spot's own point (a verified place, not a town) is labeled with the spot, not its town: "Scotchman Peak (about 6,340 ft)", not "Clark Fork (about 6,340 ft)".
+  if (o && o.elev && !o.mountain && spotPoints[spot.id] && spotPoints[spot.id].precision !== 'town' && conditions.spotForecast?.bySpot?.[spot.id]) o.town = spot.name.replace(/\s*\(.*?\)/g, '').trim();
   const fl = forecastLine(o, true); // full written forecast for every activity
   let pill = { text: 'Check site', cls: 'muted' }, metric = null, verdict;
   if (rd) {
@@ -220,13 +226,13 @@ export function spotView(spot, tz) {
     pill = stale ? { text: 'Reading delayed', cls: 'amber' } : { text: 'Live reading', cls: 'muted' };
     metric = { text: `${rd.reading.value} ${rd.reading.unit}`, trend: rd.trend && rd.trend !== 'unknown' ? rd.trend[0].toUpperCase() + rd.trend.slice(1) : '', observedAt: rd.reading.observedAt, label: rd.label, stale };
     const word = rd.kind === 'flow' && !stale ? flowWord(rd.src, rd.reading.value) : null;
-    const tail = state === 'low' ? ` Off season in ${monthName}.` : '';
+    const tail = state === 'low' ? ` ${lowWord(spot.activity)} in ${monthName}.` : '';
     verdict = `${word ? `${word}. ` : ''}${rd.label}: ${metric.text}${metric.trend ? `, ${metric.trend.toLowerCase()}` : ''}.${rd.temp && rd.temp.status === 'fresh' && rd.temp.value !== null ? ` Water ${Math.round(rd.temp.value)}°F.` : ''}${tail}${rd.src?.note ? ` ${rd.src.note}` : ''}${word && rd.src?.rangeSource ? ` Range: ${rd.src.rangeSource}.` : ''}`;
     if (word) pill = { text: word, cls: /Below|Above/.test(word) ? 'amber' : 'muted' };
     if (spot.activity !== 'whitewater' && fl) verdict = `${verdict} ${fl}`; // whitewater shows the gauge only; fishing and paddling add the forecast to flow and water temperature
   } else if (state === 'low') {
-    pill = { text: 'Off season', cls: 'muted' };
-    verdict = fl ?? `Off season in ${monthName}. Check the linked sources before planning.`;
+    pill = { text: lowWord(spot.activity), cls: 'muted' };
+    verdict = fl ?? `${lowWord(spot.activity)} in ${monthName}. Check the linked sources before planning.`;
   } else if (state === 'pre') {
     pill = { text: 'Preseason', cls: 'muted' };
     verdict = fl ?? (spot.activity === 'backcountry' ? 'Check the linked sources for additional information.' : 'Preseason. Check the linked sources for opening dates.');
@@ -256,7 +262,7 @@ export function spotView(spot, tz) {
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 export function seasonClause(slug) {
   const s = seasonState(slug);
-  return s === 'low' ? `Off season in ${monthName}.` : s === 'pre' ? `Preseason in ${monthName}.` : 'In season.';
+  return s === 'low' ? `${lowWord(slug)} in ${monthName}.` : s === 'pre' ? `Preseason in ${monthName}.` : 'In season.';
 }
 export function rollup(list, slug, extra = '') {
   const live = list.filter((s) => readingFor(s)).length;
@@ -264,7 +270,7 @@ export function rollup(list, slug, extra = '') {
 }
 export function tileSummary(slug, count) {
   const s = seasonState(slug);
-  return s === 'low' ? `Off season in ${monthName}. Spots and links are still here.` : s === 'pre' ? 'Preseason. Opening dates come from each area.' : 'In season. Open the list for sources and links.';
+  return s === 'low' ? `${lowWord(slug)} in ${monthName}. Spots and links are still here.` : s === 'pre' ? 'Preseason. Opening dates come from each area.' : 'In season. Open the list for sources and links.';
 }
 
 const TITLES = { ski: 'ski areas', nordic: 'Nordic skiing', backcountry: 'backcountry skiing', snowmobile: 'snowmobiling', whitewater: 'whitewater', fishing: 'fishing', hike: 'hiking', mtb: 'mountain biking', 'road-biking': 'road biking', golf: 'golf', 'moto-bdr': 'moto and BDR riding', 'hot-springs': 'hot springs', climbing: 'climbing', paddle: 'paddling' };

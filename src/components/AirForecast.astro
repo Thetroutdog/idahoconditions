@@ -11,7 +11,7 @@ const hasDash = !!v?.areas.some((a) => a.days.some((d) => d.aqi == null));
   <div class="air-forecast">
     {v.areas.map((a) => (
       <div class="af-area">
-        <p class="af-head"><strong>{a.name}</strong> air quality forecast{a.actionDay && <> <span class="tag af-action">{ACTION_DAY_LABEL}</span></>}</p>
+        <p class="af-head"><strong>{a.name}</strong> air quality forecast{a.issuedText && <span class="quiet"> · issued {a.issuedText}</span>}{a.actionDay && <> <span class="tag af-action">{ACTION_DAY_LABEL}</span></>}</p>
         <ol class="af-strip">{a.days.map((d) => (
           <li class={`af-tile${d.actionDay ? ' af-tile-action' : ''}`} title={`${d.category}${d.aqi != null ? `, AQI ${d.aqi}` : ', category only'}${d.pollutant ? ` (${d.pollutant})` : ''}${d.actionDay ? '. Action day' : ''}`}>
             <span class="af-name"><span class="af-long">{d.label}</span><span class="af-short">{d.short}</span></span>
@@ -21,9 +21,9 @@ const hasDash = !!v?.areas.some((a) => a.days.some((d) => d.aqi == null));
           </li>
         ))}</ol>
         {a.actionDay && <p class="quiet af-note">{ACTION_DAY_NOTE}</p>}
-        {a.discussion && <details class="local-sub"><summary>Forecaster's discussion</summary><p class="quiet">{a.discussion}</p></details>}
       </div>
     ))}
+    {v.discussions.map((d) => <details class="local-sub"><summary>Forecaster's discussion{v.discussions.length > 1 || v.areas.length > 1 ? ` (${d.areas.join(', ')})` : ''}{d.issuedText ? `, issued ${d.issuedText}` : ''}</summary><p class="quiet">{d.text}</p></details>)}
     <span class="note">{v.source}. Preliminary. A forecast is the expected daily AQI; a current reading is the latest hour and can run higher or lower.{hasDash && ' A dash means the agency forecast only the category (Good, Moderate and so on) for that day, with no AQI number.'} <a href={v.url} target="_blank" rel="noopener noreferrer">AirNow</a></span>
   </div>
 )}

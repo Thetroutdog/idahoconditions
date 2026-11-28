@@ -10,7 +10,7 @@ export const LOCAL_SOURCES = [
     order: 10,
     regions: ['southwest'],
     activities: ['hike', 'mtb'], // activity pages that show it (open by default there)
-    linkLabel: 'Foothills trails',
+    linkLabel: 'Ridge to Rivers trails',
     staleLabel: 'last trail report',
   },
 ];

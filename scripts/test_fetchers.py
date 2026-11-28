@@ -149,7 +149,7 @@ assert not _r["suggestAllWeather"] and "2 not evaluated" in _r["summary"], _r["s
 assert _r["closed"][0]["trails"] == ["Mores", "Sinker"] and _r["closed"][0]["areas"] == ["Bogus Basin Area"] and "<" not in _r["closed"][0]["note"], _r["closed"]
 assert _r["allWeather"]["count"] == 2 and _r["allWeather"]["areas"] == [{"name": "Camels Back / Hulls Gulch", "count": 1}, {"name": "Dry Creek", "count": 1}], _r["allWeather"]
 assert _r["originalText"]["muddy"] == _MUD
-assert "Boise foothills" in _r["title"] and _r["credit"].startswith("Trail conditions, text and photos: City of Boise")
+assert _r["title"] == "Ridge to Rivers trails (Boise area)" and _r["credit"].startswith("Trail conditions, text and photos: City of Boise")
 _mud = r2r.summarize([_row(f"m{i}", "Table Rock", _MUD) for i in range(6)] + [_row("d", "Table Rock", _DRY)], _n)
 assert _mud["verdict"] == "Mostly muddy" and _mud["tone"] == "amber" and _mud["driest"] == [] and _mud["suggestAllWeather"]
 # area lines (driest, frozen, muddiest, mostly closed): rebuilt from a day like Nov 27 2026, when Bogus Basin had 12 frozen trails and 15 closed
@@ -280,6 +280,17 @@ assert _nws.snow_days({}, _tz) == {}
 assert _nws._iso_hours("PT6H") == 6 and _nws._iso_hours("P1DT6H") == 30 and _nws._iso_hours(None) == 0
 assert _nws.SNOW_ACTS == {"ski", "nordic", "backcountry"}
 print("snow grid tests ok")
+
+# AirNow: a nowcast AQI of 0 from a negative concentration is no data; precipitation is kept per half-day as well as the worse of the two
+assert fetch_airnow.usable_row({"nowcastAQI": 0, "nowcastConcentration": -3.2}) is False
+assert fetch_airnow.usable_row({"nowcastAQI": 0, "rawConcentration": -0.1}) is False
+assert fetch_airnow.usable_row({"nowcastAQI": 0, "nowcastConcentration": 0.0}) is True
+assert fetch_airnow.usable_row({"nowcastAQI": 42}) is True and fetch_airnow.usable_row({"nowcastAQI": None}) is False and fetch_airnow.usable_row({"nowcastAQI": -1}) is False and fetch_airnow.usable_row("x") is False
+_pp = [{"startTime": "2026-11-29T06:00:00-07:00", "isDaytime": True, "name": "Sunday", "temperature": 40, "shortForecast": "Mostly Cloudy", "windSpeed": "5 mph", "detailedForecast": "d", "probabilityOfPrecipitation": {"value": 20}},
+       {"startTime": "2026-11-29T18:00:00-07:00", "isDaytime": False, "name": "Sunday Night", "temperature": 30, "shortForecast": "Snow", "windSpeed": "5 mph", "detailedForecast": "n", "probabilityOfPrecipitation": {"value": 100}}]
+_dd = _nws.daily(_pp)[0]
+assert _dd["precipChance"] == 100 and _dd["precipDay"] == 20 and _dd["precipNight"] == 100, _dd
+print("air and precip tests ok")
 
 
 # get_retry: one transient failure is retried, a second one is raised

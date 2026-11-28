@@ -14,6 +14,14 @@ def observed(row):
     return f"{row['dateObserved'].strip()}T{row.get('hourObserved', '00:00')}:00{off}"
 
 
+def usable_row(r):
+    """A reading with a nowcast AQI of 0 or more and no negative concentration. A monitor drifting below zero (PM2.5 of -3.2 ug/m3) is an instrument artifact that
+    AirNow still turns into an AQI of 0, so it counts as no data, never as \"Good\". Any field with 'oncentration' in its name is checked, since the feed names vary."""
+    if not isinstance(r, dict) or r.get("nowcastAQI") is None or r["nowcastAQI"] < 0:
+        return False
+    return not any(isinstance(v, (int, float)) and v < 0 for k, v in r.items() if "oncentration" in k)
+
+
 def fetch():
     key = os.environ.get("AIRNOW_API_KEY")
     if not key:
@@ -28,7 +36,7 @@ def fetch():
             print(f"AirNow: {pt['name']}: unexpected response, treated as no reading: {str(rows)[:160]}")
             errors += 1
             rows = []
-        rows = [r for r in rows if isinstance(r, dict) and r.get("nowcastAQI") is not None and r["nowcastAQI"] >= 0]
+        rows = [r for r in rows if usable_row(r)]
         if rows:
             top = max(rows, key=lambda r: r["nowcastAQI"])
             entry = {"id": pt["id"], "name": pt["name"], "aqi": reading(top["nowcastAQI"], "AQI", observed(top), "AirNow", True),

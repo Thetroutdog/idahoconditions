@@ -283,5 +283,25 @@
   "lat": 43.64045,
   "lon": -111.62561,
   "note": "mid point picked so the NWS forecast cell reads about 6,100 ft (mid-mountain map point is about 6,300 ft; checked Nov 28); the geocoded point sat at the base"
+ },
+ "magic-valley-wood-river-trail-winter-grooming": {
+  "lat": 43.6807,
+  "lon": -114.3637,
+  "note": "Ketchum, mid-corridor of the Wood River Trail (about 5,800 ft); the geocoder matched the West Fork North Fork Wood River Trail at 7,500 ft"
+ },
+ "magic-valley-wood-river-trail": {
+  "lat": 43.6807,
+  "lon": -114.3637,
+  "note": "Ketchum, mid-corridor of the Wood River Trail (about 5,800 ft); the geocoder matched the West Fork North Fork Wood River Trail at 7,500 ft"
+ },
+ "panhandle-priest-lake-state-park-indian-creek": {
+  "lat": 48.47511,
+  "lon": -116.84566,
+  "note": "south end of Priest Lake near Coolin (lake about 2,440 ft), same point as the Priest Lake fishing spot; the geocoder matched Priest Lake State Forest at 4,020 ft"
+ },
+ "southwest-bogus-basin-shafer-butte-trails": {
+  "lat": 43.75654,
+  "lon": -116.09641,
+  "note": "Bogus Basin mid-mountain point, same forecast cell as the ski area (about 6,540 ft); the geocoded point was Boise town at 2,710 ft"
  }
 }

@@ -22,7 +22,7 @@ const glance = t0 ? ` · ${pts[0].name} ${t0.hi != null ? `${t0.hi}°` : `low ${
               <span class="fc7-name">{label(d, i)}</span>
               <span class="fc7-temp">{d.hi != null ? `${d.hi}°` : `Low ${d.lo ?? '–'}°`}<small>{d.hi != null && d.lo != null ? ` / ${d.lo}°` : ''}</small></span>
               <span class="fc7-short">{d.short}</span>
-              <span class="fc7-meta">{d.precipChance != null ? `${d.precipChance}% precip` : ''}{d.wind ? `${d.precipChance != null ? ' · ' : ''}${d.wind}` : ''}</span>
+              <span class="fc7-meta">{d.precipDay != null && d.precipNight != null && d.precipDay !== d.precipNight ? `${d.precipDay}% day, ${d.precipNight}% night precip` : d.precipChance != null ? `${d.precipChance}% precip` : ''}{d.wind ? `${d.precipChance != null ? ' · ' : ''}${d.wind}` : ''}</span>
             </li>
           ))}
         </ol>

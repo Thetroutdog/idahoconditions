@@ -125,7 +125,8 @@ def summarize(rs, now=None):
         aw_areas[sub] = aw_areas.get(sub, 0) + 1
     as_of = iso(newest)
     stale = (not as_of) or (now - dt.datetime.fromisoformat(as_of)).total_seconds() > STALE_H * 3600
-    return {"title": "Boise foothills trails", "verdict": verdict, "tone": tone, "summary": ", ".join(parts) + ".", "asOf": as_of, "stale": stale,
+    return {"title": "Ridge to Rivers trails (Boise area)",  # the system also covers the Ada-Eagle Bike Park, Bogus Basin Area and the Boise River WMA, so it is not only "foothills"
+             "verdict": verdict, "tone": tone, "summary": ", ".join(parts) + ".", "asOf": as_of, "stale": stale,
             "counts": counts, "total": sum(counts.values()), "subsystems": sorted(subs.values(), key=lambda s: s["name"]),
             "driest": driest, "frozenAreas": frozen_areas, "muddiest": muddiest, "closedAreas": closed_areas,
             "suggestAllWeather": verdict in MUDDY_VERDICTS,

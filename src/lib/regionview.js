@@ -19,6 +19,7 @@ export function aqiColors(v) { const b = AQI_BANDS.find(([max]) => v <= max); re
 const CAT_TOP = [50, 100, 150, 200, 300, 301];
 export const ACTION_DAY_LABEL = 'Air quality action day';
 export const ACTION_DAY_NOTE = 'The air agency expects poor air and asks people to cut back on emissions, such as wood burning and idling. This is a forecast, not a current reading.';
+export const AIR_FORECAST_MAX_AGE_DAYS = 2; // an agency forecast issued more than this many days ago is hidden: its "Today" tile would be several days old
 export function airForecastView(r, maxDays = 4) {
   const f = r.airForecast;
   if (!f?.areas?.length) return null;
@@ -27,18 +28,29 @@ export function airForecastView(r, maxDays = 4) {
   const today = ymd(new Date());
   const diff = (iso) => Math.round((Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000);
   const label = (iso) => { const n = diff(iso); return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }); };
-  const areas = f.areas.map((a) => ({
-    name: a.name, actionDay: !!a.actionDay, discussion: a.discussion || '',
+  const fresh = (a) => !a.issued || diff(a.issued) >= -AIR_FORECAST_MAX_AGE_DAYS;
+  const issuedText = (iso) => (iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '');
+  const areas = f.areas.filter(fresh).map((a) => ({
+    name: a.name, actionDay: !!a.actionDay, discussion: a.discussion || '', issued: a.issued || null, issuedText: issuedText(a.issued),
     days: a.days.filter((d) => diff(d.date) >= 0).slice(0, maxDays).map((d) => ({ ...d, label: label(d.date), short: diff(d.date) === 0 ? 'Today' : new Date(`${d.date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }), ...aqiColors(CAT_TOP[(d.cat ?? 1) - 1] ?? 301) })),
   })).filter((a) => a.days.length);
-  return areas.length ? { areas, source: f.source, url: f.url } : null;
+  // One forecaster's discussion usually covers every area of a region, so each distinct text is shown once (with the areas it came with), not once per area.
+  const discussions = [];
+  for (const a of areas) {
+    if (!a.discussion) continue;
+    const hit = discussions.find((d) => d.text === a.discussion);
+    if (hit) hit.areas.push(a.name); else discussions.push({ text: a.discussion, areas: [a.name], issuedText: a.issuedText });
+  }
+  return areas.length ? { areas, discussions, source: f.source, url: f.url } : null;
 }
 
 // "PM2.5 · Pocatello Garrett and Gould": the pollutant and the monitor behind a current air reading (the monitor is skipped when it only repeats the city name).
-export const airDetail = (p) => [p.pollutant, p.siteName && p.siteName !== p.name ? p.siteName : null].filter(Boolean).join(' · ');
+export const airDetail = (p) => [p.pollutant, p.siteName && p.siteName !== p.name ? `monitor: ${p.siteName}` : null].filter(Boolean).join(' · '); // "monitor:" because a point can be served by a monitor in another town (Ketchum / Sun Valley reads the Craters of the Moon monitor)
 
 // Road facts for one region, shared by the status strip, the alerts section and the landing page.
 // Highway closures are full closures on interstates/US/state routes (unplanned first); local roads are only counted.
+// Winter road condition rank, worst first: closed, ice, snow or packed, slush, anything else (dry, wet, clear). Under 4 means a winter condition worth listing.
+export const roadSev = (c) => (/closed|impass/i.test(c) ? 0 : /ice|icy|slick/i.test(c) ? 1 : /snow|pack|cover/i.test(c) ? 2 : /slush/i.test(c) ? 3 : 4);
 export function roadInfo(r) {
   const rd = r.roads ?? {};
   const live = !!rd.status && rd.status !== 'missing';
@@ -53,7 +65,7 @@ export function roadInfo(r) {
     [].concat(w.secondary ?? []).filter(Boolean).forEach((x) => g.special.add(x));
     groups.set(k, g);
   }
-  const sev = (c) => (/closed|impass/i.test(c) ? 0 : /ice|icy|slick/i.test(c) ? 1 : /snow|pack|cover/i.test(c) ? 2 : 3);
+  const sev = roadSev;
   const winter = [...groups.values()].map((g) => ({ ...g, weather: [...g.weather], special: [...g.special] }))
     .sort((a, b) => sev(a.condition) - sev(b.condition) || a.name.localeCompare(b.name));
   // Mountain passes: Idaho 511 gives name, highway and elevation only. `cond` is the condition of the highway segment that names the pass (matched in build_conditions.py); null when there is no match.
@@ -108,6 +120,13 @@ export function snowGain(s) {
 }
 export const signedIn = (n) => `${n > 0 ? '+' : n < 0 ? '\u2212' : ''}${Math.abs(n)}`;
 export const snowFresh = (s) => s.depth?.status === 'fresh' && s.depth.value !== null;
+// Every SNOTEL station a region shows anywhere (its Snow card list, the ski and Nordic area lines, the backcountry peak lines), once each. The Snow cards read this,
+// so "Deepest" and "No fresh snow reading" agree with the pages that list those stations. The region list wins when a station is in both (it carries more fields).
+export function snowStations(r) {
+  const seen = new Map();
+  for (const s of [...(r.snow ?? []), ...Object.values(r.areaStations ?? {}).flat(), ...Object.values(r.peaks ?? {}).flat()]) if (s?.id && !seen.has(s.id)) seen.set(s.id, s);
+  return [...seen.values()];
+}
 
 // One named fire: "Swamp fire, 45 acres" plus containment when NIFC gives it.
 export const fireLine = (f) => `${f.name} fire${f.oldRecord ? ' (possibly an old record)' : ''}${f.acres != null ? `, ${Math.round(f.acres).toLocaleString('en-US')} acres` : ''}${f.containmentPct != null ? `, ${f.containmentPct}% contained` : ''}`;
@@ -158,7 +177,7 @@ export function statusStrip(id) {
     note: NOTES.fire,
     src: `AirNow${aqNew ? ` · ${fmtTime(aqNew, tz)}` : ''} · NIFC${conditions.sources?.nifc?.fetchedAt ? ` · ${fmtTime(conditions.sources.nifc.fetchedAt, tz)}` : ''}`,
   };
-  const sts = r.snow.filter(snowFresh);
+  const sts = snowStations(r).filter(snowFresh);
   const deep = [...sts].sort((a, b) => b.depth.value - a.depth.value)[0];
   const gains = sts.map((s) => ({ s, g: snowGain(s) })).filter((x) => x.g !== null).sort((a, b) => b.g - a.g);
   const top = gains[0] && gains[0].g >= 1 ? gains[0] : null;
@@ -166,7 +185,7 @@ export function statusStrip(id) {
   const sn = lead1;
   const snow = {
     title: 'Snow & avalanche',
-    lead: top ? `${top.s.name} ${signedIn(top.g)} in in 24 h` : deep ? `${deep.name} ${deep.depth.value} in deep` : 'No fresh snow reading',
+    lead: top ? `${top.s.name} ${signedIn(top.g)} in over 24 h` : deep ? `${deep.name} ${deep.depth.value} in deep` : 'No fresh snow reading',
     sub: !deep ? 'SNOTEL stations in this region.' : [
       top ? `${top.s.depth.value} in deep` : gains.length ? 'No station gained 1 in or more in 24 h' : 'No recent 24 h change available',
       top && deep !== top.s ? `Deepest: ${deep.name} ${deep.depth.value} in` : '',

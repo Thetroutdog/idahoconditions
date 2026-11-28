@@ -76,7 +76,7 @@ def fetch():
     hrows = []
     try:  # hourly depth and water content for the last 3 days; if this fails, daily values still work
         hrows = http_json(q(AWDB + "/data", stationTriplets=",".join(ids), elements="SNWD,WTEQ", duration="HOURLY",
-                            beginDate=(end - dt.timedelta(days=3)).isoformat(), endDate=end.isoformat(), returnFlags="false"))
+                            beginDate=(end - dt.timedelta(days=3)).isoformat(), endDate=(end + dt.timedelta(days=1)).isoformat(), returnFlags="false"))  # a date-only endDate stops at 00:00 that day, so "today" gives readings that are ~15 h old; tomorrow's date returns everything up to now
     except Exception as e:
         print("hourly lookup failed, using daily values:", e)
     hby = {it["stationTriplet"]: it for it in hrows if isinstance(it, dict)}
