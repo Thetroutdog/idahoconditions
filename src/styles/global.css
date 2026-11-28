@@ -1930,8 +1930,9 @@ details.data-detail > summary { cursor: pointer; font-weight: 650; font-size: 14
 .list-card.cols-statewide.no-metric .list-head, .list-card.cols-statewide.no-metric .spot-row { grid-template-columns: 1.7fr 0.8fr 1.8fr 1.1fr; }
 /* Golf: no Status column (spot, verdict, links; with a reading column: spot, reading, verdict, links). The verdict sits toward the middle with a wide gap after the description. */
 .list-card.no-status .list-head, .list-card.no-status .spot-row { column-gap: 40px; }
-.list-card.cols-activity.no-status .list-head, .list-card.cols-activity.no-status .spot-row { grid-template-columns: 1.4fr 0.8fr 1.4fr 1.1fr; }
-.list-card.cols-statewide.no-status .list-head, .list-card.cols-statewide.no-status .spot-row { grid-template-columns: 1.4fr 0.8fr 1.4fr 1fr; }
+.list-card.cols-activity.no-status .list-head, .list-card.cols-activity.no-status .spot-row { grid-template-columns: 1.4fr 1.1fr 1.5fr 0.9fr; }
+.list-card.cols-statewide.no-status .list-head, .list-card.cols-statewide.no-status .spot-row { grid-template-columns: 1.4fr 1.1fr 1.5fr 0.9fr; }
+.metric-cell { overflow-wrap: anywhere; }
 .list-card.cols-activity.no-status.no-metric .list-head, .list-card.cols-activity.no-status.no-metric .spot-row { grid-template-columns: 1.3fr 1.5fr 1fr; }
 .list-card.cols-statewide.no-status.no-metric .list-head, .list-card.cols-statewide.no-status.no-metric .spot-row { grid-template-columns: 1.3fr 1.5fr 1fr; }
 @media (max-width: 720px) {

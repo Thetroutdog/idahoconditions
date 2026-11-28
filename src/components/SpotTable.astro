@@ -1,7 +1,7 @@
 ---
 // One table for activity-in-region and statewide pages. rows come from spotView() in lib/catalog.js.
 import { conditions, fmtTime } from '../lib/conditions.js';
-const { rows, variant = 'activity', label = 'Spot', hideStatus = false } = Astro.props; // hideStatus: golf (its status was always "Forecast only"); an off-season or preseason state still shows beside the name
+const { rows, variant = 'activity', label = 'Spot', hideStatus = false } = Astro.props; // hideStatus: golf, ski and Nordic (their status was always "Forecast only" or "Nearby station"); an off-season or preseason state still shows beside the name
 // The reading column only appears once at least one row in the table has a live reading.
 const hasMetric = rows.some((r) => r.metric);
 ---
