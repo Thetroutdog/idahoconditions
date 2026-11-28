@@ -154,7 +154,8 @@ export function flowWord(src, cfs) {
 }
 
 // ---- Forecast block for spot rows (golf): today's hourly rows, a 7-day strip and a link to the NWS point forecast. All of it is the NWS forecast for the course's own point. ----
-const FX_ACTS = new Set(['golf']);
+const FX_ACTS = new Set(['golf', 'ski', 'nordic', 'backcountry']);
+const WINTER_FX = new Set(['ski', 'nordic', 'backcountry']); // 7-day strip only (no hourly), precipitation instead of rain, wording about a mountain point
 const spotPoints = (() => { const a = readJson('spot_coords.json', { spots: {} }).spots ?? {}; return { ...a, ...readJson('spot_coords_manual.json', {}) }; })();
 const wkday = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' }), mday = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const dayOf = (iso) => new Date(`${iso}T12:00:00Z`);
@@ -179,15 +180,20 @@ function forecastBlock(spot, tzArg) {
   if (pick.length < 3) { const tm = rows.filter((r) => r.date === now.tomorrow && r.h >= 7 && r.h <= 20); if (tm.length >= 3) { pick = tm; which = 'Tomorrow'; } else if (!pick.length) { pick = []; } } // no hourly rows at all (fetch failed or not run yet): keep "Today" with the text only
   const first = days[0];
   const week = days.map((d, i) => { const dt = d.date ? dayOf(d.date) : null; return { name: i === 0 && d.date === now.date ? 'Today' : dt ? `${wkday.format(dt)} ${dt.getUTCDate()}` : d.name, hi: d.hi, lo: d.lo, short: d.short, rain: d.precipChance, wind: mphOf(d.wind), weekend: dt ? [0, 6].includes(dt.getUTCDay()) : false }; });
+  const winter = WINTER_FX.has(spot.activity);
   const labels = [];
   const best = (key, cmp, text) => { const v = week.filter((d) => d[key] != null); if (v.length < 4) return; const m = v.reduce((a, b) => (cmp(b[key], a[key]) ? b : a)); if (v.some((d) => d[key] !== m[key])) labels.push(text(m)); };
-  best('rain', (a, b) => a < b, (d) => `Driest: ${d.name.split(' ')[0]}, ${d.rain}%`);
-  best('hi', (a, b) => a > b, (d) => `Warmest: ${d.name.split(' ')[0]}, ${d.hi}°`);
+  if (winter) best('rain', (a, b) => a > b, (d) => `Most precipitation: ${d.name.split(' ')[0]}, ${d.rain}%`);
+  else {
+    best('rain', (a, b) => a < b, (d) => `Driest: ${d.name.split(' ')[0]}, ${d.rain}%`);
+    best('hi', (a, b) => a > b, (d) => `Warmest: ${d.name.split(' ')[0]}, ${d.hi}°`);
+  }
   best('wind', (a, b) => a > b, (d) => `Windiest: ${d.name.split(' ')[0]}, ${d.wind} mph`);
   const last = week.length ? days[days.length - 1].date : null;
   return {
-    which, hours: pick.map((r) => ({ label: hourLabel(r.h), temp: r.temp, wind: r.wind, pop: r.pop })), hoursAt: pick.length && g.fetchedAt ? fmtTime(g.fetchedAt, tz) : null,
-    todayText: first.date === now.date || !first.date ? [first.detail, first.hi != null && first.nightDetail ? `Tonight: ${first.nightDetail}` : null].filter(Boolean) : [],
+    winter, atFt: winter && typeof g.elevationFt === 'number' ? Math.round(g.elevationFt / 10) * 10 : null,
+    which, hours: winter ? [] : pick.map((r) => ({ label: hourLabel(r.h), temp: r.temp, wind: r.wind, pop: r.pop })), hoursAt: !winter && pick.length && g.fetchedAt ? fmtTime(g.fetchedAt, tz) : null,
+    todayText: winter ? [] : first.date === now.date || !first.date ? [first.detail, first.hi != null && first.nightDetail ? `Tonight: ${first.nightDetail}` : null].filter(Boolean) : [],
     week, labels, reaches: last ? `${wkday.format(dayOf(last))} ${mday.format(dayOf(last))}` : null,
     nws: `https://forecast.weather.gov/MapClick.php?lat=${pt.lat.toFixed(4)}&lon=${pt.lon.toFixed(4)}`,
   };

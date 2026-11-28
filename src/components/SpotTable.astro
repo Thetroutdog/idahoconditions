@@ -17,16 +17,17 @@ const hasMetric = rows.some((r) => r.metric);
         <div class="spot-links">{s.sources.map((l) => <a href={l.url} target="_blank" rel="noopener noreferrer">{l.label}<span class="vh"> (opens in a new tab)</span></a>)}</div>
       </div>
       {s.fx && <div class="spot-fx">
-          <details class="fx"><summary>{s.fx.which === 'Today' ? "Today's forecast" : "Tomorrow's forecast"}</summary>
+          {!s.fx.winter && <details class="fx"><summary>{s.fx.which === 'Today' ? "Today's forecast" : "Tomorrow's forecast"}</summary>
             {s.fx.todayText.map((t) => <p>{t}</p>)}
             {s.fx.hours.length > 0 && <><div class="fx-hr" aria-label="Hourly forecast">{s.fx.hours.map((h) => <div class="fx-h"><b>{h.label}</b>{h.temp}°<br />{h.wind != null ? `${h.wind} mph` : '—'}<br />{h.pop != null ? `${h.pop}%` : '—'}</div>)}</div>
             <p class="fx-note">Hourly: temperature, wind, chance of rain. {s.fx.which === 'Tomorrow' ? 'Today is nearly over. ' : ''}NWS forecast for this course's location{s.fx.hoursAt ? `, fetched ${s.fx.hoursAt}` : ''}.</p></>}
             <p class="fx-note"><a href={s.fx.nws} target="_blank" rel="noopener noreferrer">Full forecast (NWS)<span class="vh"> (opens in a new tab)</span></a></p>
-          </details>
+          </details>}
           <details class="fx"><summary>7-day forecast</summary>
             <div class="fx-wk">{s.fx.week.map((d) => <div class={`fx-d${d.weekend ? ' we' : ''}`}><b>{d.name}</b><span class="hi">{d.hi != null ? `${d.hi}°` : '—'}{d.lo != null && <small> / {d.lo}°</small>}</span><span class="sh">{d.short}</span><span class="rn">{d.rain != null ? `${d.rain}%` : ''}<i style={`width:${d.rain ?? 0}%`}></i></span></div>)}</div>
             {s.fx.labels.length > 0 && <p class="fx-labels">{s.fx.labels.map((l) => <span class="fx-pill">{l}</span>)}</p>}
-            <p class="fx-note">{s.fx.reaches ? `This forecast reaches ${s.fx.reaches}. ` : ''}Weekend days are highlighted.</p>
+            <p class="fx-note">{s.fx.reaches ? `This forecast reaches ${s.fx.reaches}. ` : ''}Weekend days are highlighted.{s.fx.winter ? ` NWS forecast for a point${s.fx.atFt ? ` at about ${s.fx.atFt.toLocaleString('en-US')} ft` : ''}, not a reading at the area. The bar under each day is the chance of precipitation, rain or snow.` : ''}</p>
+            {s.fx.winter && <p class="fx-note"><a href={s.fx.nws} target="_blank" rel="noopener noreferrer">Full forecast (NWS)<span class="vh"> (opens in a new tab)</span></a></p>}
           </details>
         </div>}
     </div>

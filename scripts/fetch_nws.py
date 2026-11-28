@@ -220,7 +220,7 @@ def spot_days(raw, full):
     return days[:4] + [{k: v for k, v in d.items() if k not in ("detail", "nightDetail")} for d in days[4:BRIEF_DAYS]]
 
 
-WEEK_ACTS = {"golf"}    # activities whose spot rows show the 7-day forecast (their grids keep a week of days)
+WEEK_ACTS = {"golf", "ski", "nordic", "backcountry"}    # activities whose spot rows show the 7-day forecast (their grids keep a week of days)
 HOURLY_ACTS = {"golf"}  # activities whose spot rows show today's hourly forecast (one extra request per grid cell)
 HOURLY_KEEP = 36        # hours kept (enough for today, or tomorrow once today is nearly over)
 HOURLY_MAX_AGE_MIN = 55  # hourly rows are reused for less than this long, so a run every 30 minutes refetches them about every other run

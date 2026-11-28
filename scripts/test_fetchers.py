@@ -263,7 +263,7 @@ _pd = [{"startTime": f"2026-11-{28 + i // 2}T{'06' if i % 2 == 0 else '18'}:00:0
         "detailedForecast": "text", "probabilityOfPrecipitation": {"value": 10}} for i in range(14)]
 _wd = _nws.spot_days(_pd, True)
 assert len(_wd) == 7 and _wd[3].get("detail") == "text" and "detail" not in _wd[4] and len(_nws.spot_days(_pd, False)) == 2
-assert "golf" in _nws.WEEK_ACTS and "golf" in _nws.HOURLY_ACTS
+assert {"golf", "ski", "nordic", "backcountry"} <= _nws.WEEK_ACTS and _nws.HOURLY_ACTS == {"golf"}
 print("golf forecast tests ok")
 
 

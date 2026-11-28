@@ -100,6 +100,7 @@ An Action Day is information only: it never changes `level`, the status chips or
 ## Spot forecasts (`spotForecast`, part `nws`)
 
 - `bySpot` maps a spot id to a grid key (`office/x,y`); `grids[key]` holds the NWS forecast for that 2.5 km cell: `office`, `elevationFt`, `updated`, `fetchedAt`, `periods` (first four 12-hour periods), `days`, `discussion`.
-- `days` keeps two days for most cells (the site rows use today and tomorrow). Cells used by a Thursday Brief spot or a golf course keep a week (`WEEK_ACTS`, `BRIEF_DAYS` in `scripts/fetch_nws.py`), with the long text for the first four days only.
+- `days` keeps two days for most cells (the site rows use today and tomorrow). Cells used by a Thursday Brief spot, a golf course, a ski or Nordic area or a backcountry peak keep a week (`WEEK_ACTS`, `BRIEF_DAYS` in `scripts/fetch_nws.py`), with the long text for the first four days only.
 - `hourly` (golf cells only, `HOURLY_ACTS`): the next 36 hours as `[local start "YYYY-MM-DDTHH:MM", temperature F, wind mph, rain chance %]`. It comes from the same cell's `/hourly` forecast (one extra request per cell, reused for 55 minutes). If that request fails the rows are left out for the run and the page hides the hourly part.
+- Ski, Nordic and backcountry rows show only the "7-day forecast" toggle (no hourly): precipitation chance instead of rain, a note naming the forecast point's elevation, and the NWS link inside the toggle.
 - The golf rows on the site read this through `forecastBlock()` in `src/lib/catalog.js`: "Today's forecast" (hourly rows), "7-day forecast" and a link to the NWS point forecast.
