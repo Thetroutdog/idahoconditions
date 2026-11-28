@@ -266,6 +266,21 @@ assert len(_wd) == 7 and _wd[3].get("detail") == "text" and "detail" not in _wd[
 assert {"golf", "ski", "nordic", "backcountry"} <= _nws.WEEK_ACTS and _nws.HOURLY_ACTS == {"golf"}
 print("golf forecast tests ok")
 
+# snow_days: 6-hour mm slots spread over local days, snow level in m -> ft, partial days dropped, unknown units skipped
+_tz = _nws.dt.timezone(_nws.dt.timedelta(hours=-7))
+_t0 = _nws.dt.datetime(2026, 11, 29, 12, tzinfo=_nws.dt.timezone.utc)
+_slots = [{"validTime": (_t0 + _nws.dt.timedelta(hours=6 * i)).isoformat() + "/PT6H", "value": 25.4 if i == 4 else 0} for i in range(8)]  # 12Z Nov 29 ... 06Z Dec 1
+_props = {"snowfallAmount": {"uom": "wmoUnit:mm", "values": _slots}, "snowLevel": {"uom": "wmoUnit:m", "values": [{"validTime": "2026-11-29T12:00:00+00:00/PT48H", "value": 1000}]}}
+_sd = _nws.snow_days(_props, _tz)
+# slot 4 is 12Z Nov 30 = 05:00-11:00 local Nov 30: 1.0 in, all of it on Nov 30. 12Z Nov 29 starts 05:00 local, so Nov 29 has 19 hours, Dec 1 (to 06Z = 23:00 Nov 30) has none
+assert _sd["2026-11-30"]["snowIn"] == 1.0 and _sd["2026-11-29"]["snowIn"] == 0.0 and "2026-12-01" not in _sd, _sd
+assert _sd["2026-11-30"]["lvlLo"] == 3300 and _sd["2026-11-30"]["lvlHi"] == 3300, _sd
+assert _nws.snow_days({"snowfallAmount": {"uom": "wmoUnit:furlong", "values": _slots}}, _tz) == {}
+assert _nws.snow_days({}, _tz) == {}
+assert _nws._iso_hours("PT6H") == 6 and _nws._iso_hours("P1DT6H") == 30 and _nws._iso_hours(None) == 0
+assert _nws.SNOW_ACTS == {"ski", "nordic", "backcountry"}
+print("snow grid tests ok")
+
 
 # get_retry: one transient failure is retried, a second one is raised
 _calls = []

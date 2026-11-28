@@ -236,6 +236,49 @@ def hourly_rows(periods, n=HOURLY_KEEP):
     return out
 
 
+SNOW_ACTS = WEEK_ACTS - {"golf"}  # activities whose rows show forecast snow: one more request per grid cell, for the raw grid (snowfallAmount, snowLevel)
+SNOW_MIN_HOURS = 12              # a local day with fewer forecast hours than this is left out (the last day of the grid is partial)
+_UNIT_TO_IN = {"mm": 1 / 25.4, "cm": 1 / 2.54, "m": 39.3701, "in": 1.0}
+_UNIT_TO_FT = {"m": 3.28084, "ft": 1.0}
+
+
+def _iso_hours(duration):
+    """Hours in an ISO 8601 duration such as PT6H or P1DT6H (0 when it has none)."""
+    m = re.match(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?)?", duration or "")
+    return int(m.group(1) or 0) * 24 + int(m.group(2) or 0) if m else 0
+
+
+def snow_days(props, tz):
+    """Per local day from a raw NWS grid: {date: {"snowIn": inches (0.1), "lvlLo": ft, "lvlHi": ft}}. Each interval (snowfall comes in 6-hour slots that do not line
+    up with local days) is spread evenly over its hours, then summed per local day in the cell's own time zone (tz). A unit that is not known is skipped, never guessed,
+    and a day with fewer than SNOW_MIN_HOURS forecast hours is dropped. Snow level is rounded to 100 ft."""
+    out = {}
+
+    def spread(layer, table):
+        unit = ((layer or {}).get("uom") or "").split(":")[-1].lower()
+        days = {}
+        if unit not in table:
+            return days
+        for e in (layer or {}).get("values", []):
+            v = e.get("value")
+            start_s, _, dur = (e.get("validTime") or "").partition("/")
+            h = _iso_hours(dur)
+            if v is None or not h or not start_s:
+                continue
+            start = dt.datetime.fromisoformat(start_s.replace("Z", "+00:00")).astimezone(tz)
+            for i in range(h):
+                days.setdefault((start + dt.timedelta(hours=i)).date().isoformat(), []).append(v * table[unit] / h if table is _UNIT_TO_IN else v * table[unit])
+        return days
+
+    for date, vals in spread(props.get("snowfallAmount"), _UNIT_TO_IN).items():
+        if len(vals) >= SNOW_MIN_HOURS:
+            out.setdefault(date, {})["snowIn"] = round(sum(vals), 1)
+    for date, vals in spread(props.get("snowLevel"), _UNIT_TO_FT).items():
+        if len(vals) >= SNOW_MIN_HOURS:
+            out.setdefault(date, {}).update({"lvlLo": int(round(min(vals) / 100.0)) * 100, "lvlHi": int(round(max(vals) / 100.0)) * 100})
+    return out
+
+
 SPOT_MAX_AGE_MIN = 120  # a cell fetched less than this long ago is reused, which keeps a run to a few requests; NWS updates grid forecasts about hourly
 
 
@@ -275,6 +318,7 @@ def spot_forecasts():
     gpath = os.path.join(ROOT, "data", "grid_cache.json")
     gcache = json.load(open(gpath)) if os.path.exists(gpath) else {}
     by_spot, grids, names = {}, {}, {}
+    snow_ok, snow_fails, snow_tried = True, 0, set()  # raw-grid snow is switched off for the run after 3 failures in a row, like hourly
     hourly_ok, hourly_fails, hourly_tried = True, 0, set()  # hourly is switched off for the run after 3 failures in a row (a changed endpoint then costs 3 requests, not one per cell)
     for sp in spots:
         c = coords[sp["id"]]
@@ -289,7 +333,8 @@ def spot_forecasts():
             gk = f"{g['office']}/{g['x']},{g['y']}"
             full = sp["id"] in brief or sp["activity"] in WEEK_ACTS
             hourly = sp["activity"] in HOURLY_ACTS and hourly_ok and gk not in hourly_tried  # a cell whose hourly request already failed this run is not refetched for the next course in it
-            enough = lambda x: (not full or len(x.get("days", [])) >= BRIEF_DAYS) and (not hourly or bool(x.get("hourly")))  # a Brief or golf spot needs the week (golf also the hourly rows), so a short cached or shared cell is refetched
+            snow = sp["activity"] in SNOW_ACTS and snow_ok and gk not in snow_tried
+            enough = lambda x: (not full or len(x.get("days", [])) >= BRIEF_DAYS) and (not hourly or bool(x.get("hourly"))) and (not snow or bool(x.get("snowChecked")))  # a Brief or golf spot needs the week (golf also the hourly rows), so a short cached or shared cell is refetched
             if gk not in grids and gk in prev and prev[gk].get("fetchedAt") and enough(prev[gk]) and (now_dt - dt.datetime.fromisoformat(prev[gk]["fetchedAt"])).total_seconds() < (HOURLY_MAX_AGE_MIN if hourly else SPOT_MAX_AGE_MIN) * 60:
                 grids[gk] = prev[gk]
             if gk in grids and not enough(grids[gk]):
@@ -298,11 +343,25 @@ def spot_forecasts():
                 fc = get_retry(g["forecast"])["properties"]
                 el = (fc.get("elevation") or {}).get("value")  # meters
                 raw = fc["periods"]
-                grids[gk] = {"office": g["office"], "elevationFt": round(el * 3.28084 / 10) * 10 if el is not None else None, "updated": fc.get("updateTime") or fc.get("generatedAt"), "fetchedAt": now_dt.isoformat(timespec="seconds"),
+                grids[gk] = {"office": g["office"], "elevationFt": round(el * 3.28084 / 10) * 10 if el is not None else None, "utcOffsetMin": int(dt.datetime.fromisoformat(raw[0]["startTime"]).utcoffset().total_seconds() // 60), "updated": fc.get("updateTime") or fc.get("generatedAt"), "fetchedAt": now_dt.isoformat(timespec="seconds"),
                              "periods": [{"name": p["name"], "temp": p["temperature"], "unit": p["temperatureUnit"], "short": p["shortForecast"],
                                           "precipChance": (p.get("probabilityOfPrecipitation") or {}).get("value")} for p in raw[:4]],
                              "days": spot_days(raw, full), "discussion": afd_url(g["office"])}  # site rows use today and tomorrow; the Brief's grids keep a week
                 time.sleep(0.5)
+            if snow and not grids[gk].get("snowChecked") and grids[gk].get("utcOffsetMin") is not None:
+                snow_tried.add(gk)
+                try:  # same cell, raw grid: snowfall (mm in 6-hour slots) and snow level. A failure only hides the snow amounts
+                    tz = dt.timezone(dt.timedelta(minutes=grids[gk]["utcOffsetMin"]))
+                    sd = snow_days(get_retry(f"https://api.weather.gov/gridpoints/{gk}")["properties"], tz)
+                    for d in grids[gk]["days"]:
+                        d.update(sd.get(d.get("date"), {}))
+                    grids[gk]["snowChecked"] = True
+                    snow_fails = 0
+                    time.sleep(0.5)
+                except Exception as e:
+                    snow_fails += 1
+                    snow_ok = snow_fails < 3
+                    print(f"snow grid failed for {sp['id']}{'' if snow_ok else ' (3 in a row: snow skipped for the rest of this run)'}:", e)
             if hourly and not grids[gk].get("hourly"):
                 hourly_tried.add(gk)
                 try:  # same grid cell, /hourly: documented NWS sibling of the forecast URL. A failure only hides the hourly row

@@ -1994,6 +1994,7 @@ details.data-detail > summary { cursor: pointer; font-weight: 650; font-size: 14
 .fx-d .sh { flex: 1; font-size: 12px; line-height: 1.3; min-height: 32px; }
 .fx-d .rn { display: block; margin-top: 4px; }
 .fx-d .rn i { display: block; height: 4px; margin-top: 3px; border-radius: 2px; background: var(--alpine); max-width: 100%; }
+.fx-d .sn { display: block; margin-top: 4px; font-weight: 600; color: var(--alpine); }
 .fx-labels { display: flex; flex-wrap: wrap; gap: 6px; }
 .fx-pill { font-size: 12px; padding: 2px 8px; border-radius: 6px; background: var(--surface-2); color: var(--ink-soft); }
 @media (max-width: 720px) {
@@ -2003,6 +2004,7 @@ details.data-detail > summary { cursor: pointer; font-weight: 650; font-size: 14
   .fx-d .hi { min-width: 64px; }
   .fx-d .sh { min-height: 0; }
   .fx-d .rn { min-width: 44px; margin-top: 0; text-align: right; }
+  .fx-d .sn { min-width: 44px; margin-top: 0; text-align: right; }
   .fx-d .rn i { display: none; }
 }
 
