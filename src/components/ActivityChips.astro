@@ -1,5 +1,6 @@
 ---
 // Activity chips for a region, split into in-season / out-of-season groups. Used on the region hub and the activity tables.
+// On an activity page (current is set) switching chips keeps the scroll position; from the region hub a chip opens the activity page at the top.
 import { hubActivities, month, monthName } from '../lib/catalog.js';
 const { region, current = '' } = Astro.props;
 const all = hubActivities(region);
@@ -13,7 +14,7 @@ const groups = [
     <div class={`chip-group${g.low ? ' is-low' : ''}`}>
       <span class="chip-group-label">{g.label}</span>
       <div class="chips">
-        {g.list.map((a) => <a class={`chip-btn${a.slug === current ? ' is-on' : ''}`} href={`/${region}/${a.slug}/`} aria-current={a.slug === current ? 'page' : undefined} data-keep-scroll data-astro-prefetch>{a.name}<span class="cnt">{a.count}</span></a>)}
+        {g.list.map((a) => <a class={`chip-btn${a.slug === current ? ' is-on' : ''}`} href={`/${region}/${a.slug}/`} aria-current={a.slug === current ? 'page' : undefined} {...(current ? { 'data-keep-scroll': '' } : {})} data-astro-prefetch>{a.name}<span class="cnt">{a.count}</span></a>)}
       </div>
     </div>
   ))}
