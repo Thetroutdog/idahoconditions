@@ -2200,3 +2200,7 @@ details.fc7-detail + details.data-detail { margin-top: 0; border-top: 0; padding
 
 /* Stop iOS from enlarging text when it thinks a block is wider than the screen */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+.alert-zones { margin-top: 4px; font-size: 13px; }
+.alert-zones ul { margin: 4px 0 0; padding-left: 18px; }
+.alert-zones summary { cursor: pointer; color: var(--muted); }

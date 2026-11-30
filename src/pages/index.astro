@@ -1,7 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import { conditions, regionIds, levelLabel, fmtTime } from '../lib/conditions.js';
-import { regionTemp, dotClass, IDAHO511, fireLine, signedIn } from '../lib/regionview.js';
+import { groupAlerts, regionTemp, dotClass, IDAHO511, fireLine, signedIn } from '../lib/regionview.js';
 import { statewide } from '../lib/statewide.js';
 import { activities, spotsFor } from '../lib/catalog.js';
 import map from '../data/idaho-map.json';
@@ -13,6 +13,7 @@ const rivers = stateRivers();
 const regs = conditions.regions;
 const updated = fmtTime(conditions.generatedAt, 'America/Boise');
 const sw = statewide();
+const alertGroups = groupAlerts(sw.alerts); // same event name = one line with a count
 const activeFires = sw.fires.filter((f) => !f.oldRecord);  // an unclosed old record (see build_conditions is_old_record) is listed but never raises the chip
 const bigFire = activeFires.some((f) => (f.acres ?? 1000) >= 100);  // under 100 acres reads as a quiet chip, not an amber alarm
 ---
@@ -38,13 +39,12 @@ const bigFire = activeFires.some((f) => (f.acres ?? 1000) >= 100);  // under 100
       <div class="wrap">
         <div class="section-head sub-lead"><h2>Statewide snapshot</h2><p>The picture across Idaho</p></div>
         <div class="statewide-grid">
-          <article class="state-card" data-alert-group>
-            <h3>Weather &amp; NWS alerts <span data-alert-chip data-none="None active" class={`chip ${!sw.nws.fresh ? 'gray' : sw.alerts.length + sw.unplaced.weather.length ? 'amber' : 'green'}`}>{!sw.nws.fresh ? 'Out of date' : sw.alerts.length + sw.unplaced.weather.length ? `${sw.alerts.length + sw.unplaced.weather.length} active` : 'None active'}</span></h3>
+          <article class="state-card" data-alert-group data-empty-text="No active NWS alerts in Idaho right now." data-empty-class="state-lead">
+            <h3>Weather &amp; NWS alerts <span data-alert-chip data-none="None active" class={`chip ${!sw.nws.fresh ? 'gray' : alertGroups.length + sw.unplaced.weather.length ? 'amber' : 'green'}`}>{!sw.nws.fresh ? 'Out of date' : alertGroups.length + sw.unplaced.weather.length ? `${alertGroups.length + sw.unplaced.weather.length} active` : 'None active'}</span></h3>
             {!sw.nws.fresh ? <p class="state-lead">Weather alerts are out of date (last checked {fmtTime(sw.nws.at, 'America/Boise')}). <a href="https://www.weather.gov/alerts" target="_blank" rel="noopener noreferrer">Check the NWS directly</a>.</p>
-              : sw.alerts.length ? <ul class="alert-items" data-alert-list>{sw.alerts.slice(0, 4).map((a) => <li data-alert-item data-ends={a.ends ?? undefined}><a href={a.href} target="_blank" rel="noopener noreferrer">{a.event}</a><small>{a.areas}{a.gistLine ? `. ${a.gistLine}` : ''}</small></li>)}</ul> : sw.unplaced.weather.length ? null : <p class="state-lead">No active NWS alerts in Idaho right now.</p>}
-            {sw.nws.fresh && (sw.alerts.length > 0 || sw.unplaced.weather.length > 0) && <p class="state-lead" data-alert-empty hidden>No active NWS alerts in Idaho right now.</p>}
+              : sw.alerts.length ? <ul class="alert-items" data-alert-list>{alertGroups.slice(0, 5).map((g) => <li data-alert-item data-ends={g.endsLast ?? undefined}><a href={g.items[0].href} target="_blank" rel="noopener noreferrer">{g.event}</a>{g.count > 1 && <span class="quiet"> ×{g.count}</span>}<small>{g.areas}{g.items[0].gistLine ? `. ${g.items[0].gistLine}` : ''}</small></li>)}</ul> : sw.unplaced.weather.length ? null : <p class="state-lead">No active NWS alerts in Idaho right now.</p>}
             {sw.nws.fresh && <UnplacedItems items={sw.unplaced.weather} />}
-            {sw.nws.fresh && sw.alerts.length > 4 && <p class="state-more" data-alert-more>+{sw.alerts.length - 4} more. Open a region for its full list.</p>}
+            {sw.nws.fresh && alertGroups.length > 5 && <details class="state-more" data-alert-more><summary>Show {alertGroups.length - 5} more</summary><ul class="alert-items">{alertGroups.slice(5).map((g) => <li data-alert-item data-ends={g.endsLast ?? undefined}><a href={g.items[0].href} target="_blank" rel="noopener noreferrer">{g.event}</a>{g.count > 1 && <span class="quiet"> ×{g.count}</span>}<small>{g.areas}</small></li>)}</ul></details>}
             <p class="state-more"><a href="/weather/">See all weather alerts →</a></p>
             <div class="src">National Weather Service{sw.nws.at ? ` · ${fmtTime(sw.nws.at, 'America/Boise')}` : ''}</div>
           </article>

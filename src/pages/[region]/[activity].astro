@@ -7,7 +7,7 @@ import LocalSection from '../../components/LocalSection.astro';
 import { conditions, fmtTime } from '../../lib/conditions.js';
 import { regionBar } from '../../lib/regionview.js';
 import { NOTES } from '../../lib/site.js';
-import { regions, regionById, activities, activityBySlug, activityTitle, activityCounts, spotsIn, spotView, rollup, seasonState, seasonLabel } from '../../lib/catalog.js';
+import { regions, regionById, activities, activityBySlug, activityTitle, activityCounts, spotsIn, spotView, rollup, seasonState, seasonLabel, seasonTag } from '../../lib/catalog.js';
 
 export function getStaticPaths() {
   return regions.flatMap((r) => Object.keys(activityCounts(r.id)).map((activity) => ({ params: { region: r.id, activity } })));
@@ -27,7 +27,7 @@ const noun = activity === 'ski' ? 'areas' : 'spots';
     <div class="wrap">
       <nav class="crumb" aria-label="Breadcrumb"><a href="/">Idaho</a><span aria-hidden="true"> / </span><a href={`/${region}/`}>{reg.name}</a><span aria-hidden="true"> / </span><strong style="color:var(--ink);font-weight:600">{act.name}</strong></nav>
       <div>
-        <PageHero title={`${reg.name} ${activityTitle(activity)}.`} lede={`${list.length} ${noun} in the ${reg.name} Region catalog. Use the chips to switch activities without leaving the region.`} updated={fmtTime(conditions.generatedAt, tz)} meta={[`${reg.name} Region · ${seasonLabel[seasonState(activity)].toLowerCase()}`]} />
+        <PageHero title={`${reg.name} ${activityTitle(activity)}.`} lede={`${list.length} ${noun} in the ${reg.name} Region catalog. Use the chips to switch activities without leaving the region.`} updated={fmtTime(conditions.generatedAt, tz)} meta={[`${reg.name} Region · ${seasonTag(activity, list)}`]} />
         
       </div>
       <ActivityChips region={region} current={activity} />

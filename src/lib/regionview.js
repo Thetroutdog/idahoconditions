@@ -69,7 +69,7 @@ export function roadInfo(r) {
   const winter = [...groups.values()].map((g) => ({ ...g, weather: [...g.weather], special: [...g.special] }))
     .sort((a, b) => sev(a.condition) - sev(b.condition) || a.name.localeCompare(b.name));
   // Mountain passes: Idaho 511 gives name, highway and elevation only. `cond` is the condition of the highway segment that names the pass (matched in build_conditions.py); null when there is no match.
-  const passes = (rd.passes ?? []).map((p) => ({ name: p.name, highway: p.highway, elevationFt: p.elevationFt, cond: p.roadCondition?.condition ?? null, near: !!p.roadCondition?.nearby }))
+  const passes = (rd.passes ?? []).map((p) => ({ name: p.name, highway: p.highway, elevationFt: p.elevationFt, cond: p.roadCondition?.condition ?? null, near: !!p.roadCondition?.nearby, manual: !!p.manual }))
     .sort((a, b) => (a.cond ? sev(a.cond) : 9) - (b.cond ? sev(b.cond) : 9) || a.name.localeCompare(b.name));
   return { live, stale: rd.status === 'stale', hwy, local: all.length - hwy.length, winter, passes, asOf: rd.asOf };
 }
@@ -208,6 +208,24 @@ export function alertGist(a, n = 150) {
   if (t) t = t.split(/(?<=[.!?])\s/)[0];
   else if (a?.gist) { const g = String(a.gist).trim(); t = g === g.toUpperCase() ? g.charAt(0) + g.slice(1).toLowerCase() : g; }
   return t.length <= n ? t : t.slice(0, n).replace(/\s+\S*$/, '') + '…';
+}
+// Same event name = one line with a count ("Winter Weather Advisory ×2"). The line shows the earliest end; the line itself drops off the page only after the LATEST end
+// (endsLast, null when any copy has no end time), so a group never disappears while one of its alerts is still active. Red first, then soonest end.
+export function groupAlerts(list) {
+  const rank = { red: 0, amber: 1 };
+  const m = new Map();
+  for (const a of list) {
+    const g = m.get(a.event) ?? { event: a.event, items: [], level: a.level, areaSet: new Set(), part: true };
+    g.items.push(a);
+    if ((rank[a.level] ?? 2) < (rank[g.level] ?? 2)) g.level = a.level;
+    if (a.countsTowardLevel !== false) g.part = false;
+    for (const x of String(a.areas ?? '').split(', ')) if (x) g.areaSet.add(x);
+    m.set(a.event, g);
+  }
+  return [...m.values()].map((g) => {
+    const ends = g.items.map((a) => a.ends).filter(Boolean).sort((x, y) => Date.parse(x) - Date.parse(y));
+    return { ...g, count: g.items.length, areas: [...g.areaSet].join(', '), endsFirst: ends[0] ?? null, endsLast: ends.length === g.items.length ? ends.at(-1) : null };
+  }).sort((x, y) => (rank[x.level] ?? 2) - (rank[y.level] ?? 2) || (x.endsFirst ? Date.parse(x.endsFirst) : Infinity) - (y.endsFirst ? Date.parse(y.endsFirst) : Infinity));
 }
 export function alertLink(_regionId) {
   return ALERTS_PAGE;

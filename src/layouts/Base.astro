@@ -149,8 +149,17 @@ const bar = regionBar ?? statewideBar();
           const n = Number.isFinite(was) ? Math.max(0, was - gone) : [...items].filter((i) => !(i as HTMLElement).hidden).length;
           if (chip) { chip.textContent = n ? `${n} active` : chip.getAttribute('data-none') || 'None'; if (!n) chip.className = 'chip green'; }
           if (n) return;
-          g.querySelectorAll('[data-alert-list], [data-alert-more]').forEach((x) => ((x as HTMLElement).hidden = true));
-          g.querySelectorAll('[data-alert-empty]').forEach((x) => ((x as HTMLElement).hidden = false));
+          // The "none" line is not in the page HTML (a reader of the plain text would see it beside a list of alerts); it is added here once every alert has ended.
+          const first = g.querySelector('[data-alert-list]');
+          g.querySelectorAll('[data-alert-list], [data-alert-more]').forEach((x) => { (x as HTMLElement).hidden = true; (x as HTMLElement).style.display = 'none'; });
+          const txt = g.getAttribute('data-empty-text');
+          if (txt && first && !g.querySelector('[data-alert-empty]')) {
+            const p = document.createElement('p');
+            p.className = g.getAttribute('data-empty-class') || 'quiet';
+            p.setAttribute('data-alert-empty', '');
+            p.textContent = txt;
+            first.parentNode?.insertBefore(p, first);
+          }
         });
         if (!gen || sample) return;
         const t = Date.parse(gen);

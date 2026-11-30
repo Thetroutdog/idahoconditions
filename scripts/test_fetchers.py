@@ -343,3 +343,40 @@ _none = {"air": {"points": [{"id": "x", "name": "Salmon"}]}}
 bc.merge_air_areas(_none, c.now_utc())
 assert _none["air"]["points"][0]["name"] == "Salmon"  # areas fetch never worked: town points stay
 print("airnow areas tests ok")
+
+# --- Lolo Pass (manual pass, US 12): gets a nearby US 12 segment's condition when 511 reports one, else None
+_lolo = {"passes": [{"id": "manual-lolo", "name": "Lolo Pass", "manual": True, "lat": 46.635, "lon": -114.580, "fields": {"Roadway": "US 12", "MaxElevation": "5233"}}],
+         "winter": [{"name": "US-12", "where": "Lolo Pass from MP 170 to MP 174", "condition": "Snow Packed", "updated": now.isoformat(), "lat": 46.62, "lon": -114.6}]}
+bc.attach_pass_conditions(_lolo, now)
+assert _lolo["passes"][0]["elevationFt"] == 5233 and _lolo["passes"][0]["roadCondition"]["condition"] == "Snow Packed", _lolo
+_lolo2 = {"passes": [dict(_lolo["passes"][0])], "winter": []}
+bc.attach_pass_conditions(_lolo2, now)
+assert _lolo2["passes"][0]["roadCondition"] is None and _lolo2["passes"][0]["manual"] is True
+print("lolo pass tests ok")
+
+# --- F2: a failed NWS point keeps its last forecast (marked, 24 h cap)
+import fetch_nws as _fn
+_t0 = dt.datetime.now(dt.timezone.utc)  # forecasts() reads the real clock
+_old = {"id": "p1", "name": "Boise", "days": [{"date": "2026-11-30"}], "fetchedAt": (_t0 - dt.timedelta(hours=3)).isoformat()}
+_k = _fn.reusable(_old, None, _t0)
+assert _k and _k["reused"] is True and _k["fetchedAt"] == _old["fetchedAt"] and "reused" not in _old
+assert _fn.reusable({**_old, "fetchedAt": (_t0 - dt.timedelta(hours=25)).isoformat()}, None, _t0) is None  # older than 24 h: dropped
+assert _fn.reusable({"id": "p2", "days": []}, (_t0 - dt.timedelta(hours=2)).isoformat(), _t0)["fetchedAt"]  # no own time: the previous run's
+assert _fn.reusable({"id": "p2"}, None, _t0) is None and _fn.reusable(None, None, _t0) is None
+# whole-function test: first point fails, second works; the failed one comes back from the previous part
+_pts = [{"id": "p1", "name": "Boise", "region": "Southwest", "lat": 1, "lon": 1}, {"id": "p2", "name": "McCall", "region": "Southwest", "lat": 2, "lon": 2}]
+_prev = {"fetchedAt": (_t0 - dt.timedelta(hours=1)).isoformat(), "forecast": {"southwest": {"updated": "x", "points": [{**_old, "fetchedAt": (_t0 - dt.timedelta(hours=1)).isoformat()}]}}}
+def _fake_get(url):
+    if "1,1" in url: raise OSError("nws down")
+    if "/points/" in url: return {"properties": {"forecast": "F", "gridId": "BOI"}}
+    return {"properties": {"periods": [{"name": "Today", "temperature": 30, "temperatureUnit": "F", "shortForecast": "Cloudy", "isDaytime": True, "startTime": "2026-11-30T09:00:00-07:00", "detailedForecast": "d"}], "updateTime": "u"}}
+_g0, _s0 = _fn.get, _fn.time.sleep
+_fn.get, _fn.time.sleep = _fake_get, lambda s: None
+_st = {}
+try:
+    _out = _fn.forecasts(_pts, _prev, _st)
+finally:
+    _fn.get, _fn.time.sleep = _g0, _s0
+_ids = {p["id"]: p for p in _out["southwest"]["points"]}
+assert set(_ids) == {"p1", "p2"} and _ids["p1"].get("reused") is True and not _ids["p2"].get("reused") and _st["region"] == 1, _out
+print("nws reuse tests ok")

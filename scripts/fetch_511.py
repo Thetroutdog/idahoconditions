@@ -156,6 +156,13 @@ def call(endpoint, key):
     return as_list(http_json(q(BASE + endpoint, key=key, format="json")))
 
 
+# Named passes the Idaho 511 mountain-pass feed does not carry but readers need. Added only when the feed has no pass of that name. The summit sits on the
+# state line, so the region is pinned here. Elevation: 5,233 ft (USGS/NPS). Its condition still comes from a US 12 winter-road segment when 511 reports one.
+EXTRA_PASSES = [{"region": "clearwater", "id": "manual-lolo", "name": "Lolo Pass", "key": "lolo", "highway": "US 12", "elevation": "5233", "lat": 46.635, "lon": -114.580,
+                 "where": "Idaho-Montana line, US 12 (Lochsa corridor)"}]
+US12 = re.compile(r"^US[- ]?12$", re.I)
+
+
 def fetch():
     key = os.environ.get("IDAHO511_API_KEY")
     if not key:
@@ -193,6 +200,14 @@ def fetch():
         except Exception as ex:  # best effort: say why, keep the required data
             print(f"511: {endpoint} skipped: {type(ex).__name__}: {str(ex)[:120]}")
         time.sleep(PAUSE)
+    for x in EXTRA_PASSES:
+        have = regions[x["region"]]["roads"]["passes"]
+        if not any(x["key"] in (p["name"] or "").lower() for r in regions.values() for p in r["roads"]["passes"]):
+            have.append({"id": x["id"], "name": x["name"], "where": x["where"], "condition": "", "updated": None, "lat": x["lat"], "lon": x["lon"], "manual": True,
+                         "fields": {"Roadway": x["highway"], "MaxElevation": x["elevation"], "Name": x["name"]}})
+    u12w = [w for w in winter if US12.match(str(w["name"]).strip())]
+    u12e = [e for e in events if US12.match(str(e["name"]).strip())]
+    print(f"511: US 12 in the feed: {len(u12w)} winter-road segments ({sum(1 for w in u12w if interesting_winter(w))} not clear), {len(u12e)} events; passes named Lolo: {sum('lolo' in (p['name'] or '').lower() for r in regions.values() for p in r['roads']['passes'] if not p.get('manual'))}")
     reporting = {rid: 0 for rid in regions}  # segments with a real status (not "No Report"): the denominator for the snow-share rule
     for w in winter:
         if w["lat"] is not None and str(w["condition"]).strip().lower() not in ("", "no report", "no condition", "unknown"):
@@ -207,6 +222,7 @@ def fetch():
     try:  # debug sample for field-name review; no key, small
         dbg = {"totals": total, "winterConditionValues": sorted({str(w["condition"]) for w in winter})[:40],
                "winterSample": [w["fields"] for w in winter[:4]],
+               "us12": {"winterSegments": [{"where": w["where"], "condition": w["condition"], "lat": w["lat"], "lon": w["lon"]} for w in u12w][:30], "events": len(u12e)},
                "eventTypes": sorted({(e["type"], e["subType"], e["fullClosure"]) for e in events}, key=str),
                "closureUpdated": sorted(str(e["updated"])[:10] for e in events if e["fullClosure"])}
         d = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "probes")

@@ -5,9 +5,10 @@ import PageHero from './PageHero.astro';
 import AqiValue from './AqiValue.astro';
 import UnplacedItems from './UnplacedItems.astro';
 import AirForecast from './AirForecast.astro';
+import AlertGroupLine from './AlertGroupLine.astro';
 import { conditions, regionIds, fmtTime } from '../lib/conditions.js';
 import { statewide } from '../lib/statewide.js';
-import { airDetail, airForecastView, roadInfo, roadSev, fireLinks, forestFireLinks, fireFacts, fireLinksFor, alertHref, alertGist, IDAHO511 } from '../lib/regionview.js';
+import { groupAlerts, airDetail, airForecastView, roadInfo, roadSev, fireLinks, forestFireLinks, fireFacts, fireLinksFor, alertHref, alertGist, IDAHO511 } from '../lib/regionview.js';
 import { NOTES } from '../lib/site.js';
 const { topic } = Astro.props;
 const sw = statewide();
@@ -27,7 +28,8 @@ const blocks = regionIds.map((id) => {
   const r = conditions.regions[id], tz = r.tz;
   const b = { id, name: r.name, items: [], note: '' };
   if (topic === 'weather') {
-    b.items = sw.nws.fresh ? r.alerts.map((a) => ({ head: a.event, tail: ` until ${until(a, tz)}${a.countsTowardLevel === false ? ' · part of the region' : ''}`, gist: alertGist(a), ends: a.ends ?? null, href: alertHref(a) })) : [];
+    b.groups = sw.nws.fresh ? groupAlerts(r.alerts) : [];
+    b.items = b.groups;
     if (!sw.nws.fresh) b.note = 'Out of date. Check the NWS directly.';
   } else if (topic === 'roads') {
     const info = roadInfo(r);
@@ -35,6 +37,8 @@ const blocks = regionIds.map((id) => {
     b.items = [
       ...info.hwy.map((c) => ({ head: c.name, tag: c.unplanned ? 'Unplanned closure' : 'Planned closure', tagCls: c.unplanned ? 'tag-red' : '', tail: c.description ? `: ${clean(c.description, 110)}` : '' })),
       ...info.passes.filter((p) => p.cond && sev(p.cond) < 4).map((p) => ({ head: p.name, tail: `${p.highway ? ` (${p.highway})` : ''}: ${p.cond}` })),
+      // A named pass Idaho 511's pass feed lacks (Lolo Pass) stays listed even with nothing reported, so Clearwater readers see where to look.
+      ...info.passes.filter((p) => p.manual && !(p.cond && sev(p.cond) < 4)).map((p) => ({ head: p.name, tail: `${p.highway ? ` (${p.highway})` : ''}: ${p.cond ?? 'No conditions reported by Idaho 511'}`, links: [{ href: IDAHO511, label: 'Check Idaho 511 and ITD cameras' }] })),
       ...info.winter.filter((g) => sev(g.condition) < 4).map((g) => ({ head: g.name, tail: `: ${g.condition}${g.n > 1 ? ` (${g.n} segments)` : ''}` })),
     ];
   } else if (topic === 'air') {
@@ -56,7 +60,7 @@ const empty = { weather: 'No active National Weather Service alerts in any regio
 <main>
   <div class="wrap">
     <nav class="crumb" aria-label="Breadcrumb"><a href="/">Idaho</a><span aria-hidden="true"> / </span><strong style="color:var(--ink);font-weight:600">{m.crumb}</strong></nav>
-    <PageHero title={`Idaho ${m.name.toLowerCase()}.`} lede={m.lede} updated={updated} meta={[total ? `${total} item${total === 1 ? '' : 's'} statewide` : forecastRegions ? 'Forecasts only' : 'Nothing reported']} />
+    <PageHero title={`Idaho ${m.name.toLowerCase()}.`} lede={m.lede} updated={updated} meta={[topic === 'weather' && total ? `${sw.alerts.length} active alert${sw.alerts.length === 1 ? '' : 's'}, listed under each region they cover` : total ? `${total} item${total === 1 ? '' : 's'} statewide` : forecastRegions ? 'Forecasts only' : 'Nothing reported']} />
     <p class="legal-line">{NOTES.general} <a href="/terms/">Terms</a></p>
     {total === 0 && forecastRegions === 0 && <div class="all-clear" style="margin-top:12px"><strong>{empty}</strong></div>}
     <UnplacedItems items={sw.unplaced[topic]} />
@@ -64,10 +68,12 @@ const empty = { weather: 'No active National Weather Service alerts in any regio
     {topic === 'fire' && <p class="quiet" style="margin:10px 0 0">More fire info: {fireLinks('none').map((l, i, a) => <><a href={l.href} target="_blank" rel="noopener noreferrer">{l.label}</a>{i < a.length - 1 ? ' · ' : ''}</>)}</p>}
     <section class="alerts-sec" style="margin-top:14px" aria-label={`${m.name} by region`}>
       {blocks.map((b) => (
-        <article class="alert-card" id={`${topic}-${b.id}`} {...(topic === 'weather' ? { 'data-alert-group': '' } : {})}>
+        <article class="alert-card" id={`${topic}-${b.id}`} {...(topic === 'weather' ? { 'data-alert-group': '', 'data-empty-text': 'None reported.', 'data-empty-class': 'quiet' } : {})}>
           <h3><a href={`/${b.id}/`}>{b.name} Region</a></h3>
           {b.note && <p class="quiet">{b.note}</p>}
           {b.items.length > 0 ? (
+            topic === 'weather' ? <><ul data-alert-list>{b.groups.slice(0, 5).map((g) => <AlertGroupLine g={g} tz={conditions.regions[b.id].tz} tagPart />)}</ul>
+              {b.groups.length > 5 && <details data-alert-list><summary>Show {b.groups.length - 5} more</summary><ul>{b.groups.slice(5).map((g) => <AlertGroupLine g={g} tz={conditions.regions[b.id].tz} tagPart />)}</ul></details>}</> :
             <ul data-alert-list>{b.items.map((x) => (
               <li {...(topic === 'weather' ? { 'data-alert-item': '' } : {})} data-ends={x.ends ?? undefined}>
                 {x.href ? <a href={x.href} target="_blank" rel="noopener noreferrer"><strong>{x.head}</strong></a> : <strong>{x.head}</strong>}
@@ -80,7 +86,6 @@ const empty = { weather: 'No active National Weather Service alerts in any regio
             ))}</ul>
           ) : !b.note && !(topic === 'air' && airForecastView(conditions.regions[b.id])) && <p class="quiet">None reported.</p>}
           {topic === 'air' && <AirForecast r={conditions.regions[b.id]} />}
-          {topic === 'weather' && b.items.length > 0 && <p class="quiet" data-alert-empty hidden>None reported.</p>}
           {topic === 'fire' && forestFireLinks(b.id).length > 0 && <p class="quiet fire-links">Local info: {forestFireLinks(b.id).map((l, i, a) => <><a href={l.href} target="_blank" rel="noopener noreferrer">{l.label}</a>{i < a.length - 1 ? ' · ' : ''}</>)}</p>}
         </article>
       ))}

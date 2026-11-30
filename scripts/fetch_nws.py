@@ -71,8 +71,26 @@ def daily(periods):
     return days[:7]
 
 
-def forecasts(points):
+REUSE_MAX_H = 24  # a forecast kept after a failed fetch is dropped once it is this old
+
+
+def reusable(prev_item, fallback_at, now_dt, max_h=REUSE_MAX_H):
+    """The previous forecast for a point or cell, marked reused, when its own fetch time (else the previous run's) is under max_h old; otherwise None."""
+    if not prev_item:
+        return None
+    at = prev_item.get("fetchedAt") or fallback_at
+    try:
+        age_h = (now_dt - dt.datetime.fromisoformat(at)).total_seconds() / 3600
+    except (TypeError, ValueError):
+        return None
+    return {**prev_item, "fetchedAt": at, "reused": True} if 0 <= age_h < max_h else None
+
+
+def forecasts(points, prev=None, stats=None):
     out = {}
+    prev = prev or {}
+    prev_pts = {p["id"]: (rid, p, (prev.get("forecast", {}).get(rid) or {}).get("updated")) for rid, v in prev.get("forecast", {}).items() for p in v.get("points", [])}
+    now_dt = dt.datetime.now(dt.timezone.utc)
     for pt in points:
         try:
             meta = get(f"https://api.weather.gov/points/{pt['lat']},{pt['lon']}")["properties"]
@@ -82,9 +100,17 @@ def forecasts(points):
                         "precipChance": (p.get("probabilityOfPrecipitation") or {}).get("value")} for p in raw[:4]]
             out.setdefault(slug(pt["region"]), {"points": [], "updated": fc.get("updateTime") or fc.get("generatedAt")})
             out[slug(pt["region"])]["points"].append({"id": pt["id"], "name": pt["name"], "office": meta.get("gridId"), "periods": periods,
-                                                       "days": daily(raw), "discussion": afd_url(meta.get("gridId"))})
+                                                       "days": daily(raw), "discussion": afd_url(meta.get("gridId")), "fetchedAt": now_dt.isoformat(timespec="seconds")})
         except Exception as e:
-            print("forecast failed:", pt["name"], e)
+            old = prev_pts.get(pt["id"])
+            kept = reusable(old[1], prev.get("fetchedAt"), now_dt) if old else None
+            if kept:  # keep the last good forecast for this point (marked, and dropped after REUSE_MAX_H) instead of a blank strip
+                out.setdefault(slug(pt["region"]), {"points": [], "updated": old[2]})["points"].append(kept)
+                if stats is not None:
+                    stats["region"] = stats.get("region", 0) + 1
+                print("forecast failed, kept the previous one:", pt["name"], e)
+            else:
+                print("forecast failed:", pt["name"], e)
         time.sleep(0.7)
     return out
 
@@ -283,7 +309,7 @@ def snow_days(props, tz):
 SPOT_MAX_AGE_MIN = 120  # a cell fetched less than this long ago is reused, which keeps a run to a few requests; NWS updates grid forecasts about hourly
 
 
-def spot_forecasts():
+def spot_forecasts(stats=None):
     """Forecast at each winter spot's own coordinates (data/spot_coords.json from scripts/geocode_spots.py; manual file wins).
     NWS forecasts are per 2.5 km grid cell and follow the terrain, so a ski area gets its mountain forecast, not the valley town's.
     Spots in the same cell share one request; the lat/lon -> cell lookup is cached in data/grid_cache.json (cells never move)."""
@@ -319,6 +345,7 @@ def spot_forecasts():
     gpath = os.path.join(ROOT, "data", "grid_cache.json")
     gcache = json.load(open(gpath)) if os.path.exists(gpath) else {}
     by_spot, grids, names = {}, {}, {}
+    reused_cells = set()
     snow_ok, snow_fails, snow_tried = True, 0, set()  # raw-grid snow is switched off for the run after 3 failures in a row, like hourly
     hourly_ok, hourly_fails, hourly_tried = True, 0, set()  # hourly is switched off for the run after 3 failures in a row (a changed endpoint then costs 3 requests, not one per cell)
     for sp in spots:
@@ -337,7 +364,7 @@ def spot_forecasts():
             snow = sp["activity"] in SNOW_ACTS and snow_ok and gk not in snow_tried
             enough = lambda x: (not full or len(x.get("days", [])) >= BRIEF_DAYS) and (not hourly or bool(x.get("hourly"))) and (not snow or bool(x.get("snowChecked")))  # a Brief or golf spot needs the week (golf also the hourly rows), so a short cached or shared cell is refetched
             if gk not in grids and gk in prev and prev[gk].get("fetchedAt") and enough(prev[gk]) and (now_dt - dt.datetime.fromisoformat(prev[gk]["fetchedAt"])).total_seconds() < (HOURLY_MAX_AGE_MIN if hourly else SPOT_MAX_AGE_MIN) * 60:
-                grids[gk] = prev[gk]
+                grids[gk] = {k: v for k, v in prev[gk].items() if k != "reused"}  # a cell still fresh enough to skip refetching is not "reused after a failure"
             if gk in grids and not enough(grids[gk]):
                 del grids[gk]
             if gk not in grids:
@@ -376,16 +403,23 @@ def spot_forecasts():
             by_spot[sp["id"]] = gk
             names.setdefault(gk, []).append(sp["name"])
         except Exception as e:
-            if gk and gk in prev and gk not in grids:  # keep the last good forecast for this cell (the page drops days already past) instead of losing the spot
-                grids[gk] = prev[gk]
+            kept = reusable(prev.get(gk), None, now_dt) if gk and gk not in grids else None
+            if kept:  # keep the last good forecast for this cell (marked, dropped after REUSE_MAX_H; the page drops days already past) instead of losing the spot
+                grids[gk] = kept
                 by_spot[sp["id"]] = gk
                 names.setdefault(gk, []).append(sp["name"])
+                reused_cells.add(gk)
                 print("spot forecast failed, kept the previous one:", sp["id"], e)
+            elif gk and gk in grids and grids[gk].get("reused"):  # another spot in an already-kept cell
+                by_spot[sp["id"]] = gk
+                names.setdefault(gk, []).append(sp["name"])
             else:
                 print("spot forecast failed:", sp["id"], e)
     json.dump(gcache, open(gpath, "w"))
     for gk, g in sorted(grids.items()):  # elevation per cell is printed so a wrong coordinate (a valley point for a ski area) stands out
         print(f"  {gk}: {g['elevationFt']} ft  <- {', '.join(names[gk][:3])}{' ...' if len(names[gk]) > 3 else ''}")
+    if stats is not None:
+        stats["spot"] = len(reused_cells)
     return {"bySpot": by_spot, "grids": grids}
 
 
@@ -393,11 +427,13 @@ def main():
     points = json.load(open(os.path.join(ROOT, "data", "region_points.json")))["points"]
     zone_map = json.load(open(os.path.join(ROOT, "data", "zone_region.json")))["zones"]
     now = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    stats = {}
     try:
-        fc, al = forecasts(points), alerts(zone_map)
+        prev_part = json.load(open(PART)) if os.path.exists(PART) else {}
+        fc, al = forecasts(points, prev_part, stats), alerts(zone_map)
         part = {"source": "nws", "fetchedAt": now, "ok": True, "error": None, "forecast": fc, "alerts": al}
         try:
-            part["spotForecast"] = spot_forecasts()
+            part["spotForecast"] = spot_forecasts(stats)
         except Exception as e:  # mountain forecasts are an add-on: never fail the whole NWS fetch (alerts, town forecasts) because of them
             print("spot forecasts failed:", e)
     except Exception as e:
@@ -406,6 +442,7 @@ def main():
         print("FAILED, keeping previous data:", e)
     os.makedirs(os.path.dirname(PART), exist_ok=True)
     json.dump(part, open(PART, "w"), indent=1)
+    print(f"NWS forecasts reused after a failed fetch: {stats.get('region', 0)} region points, {stats.get('spot', 0)} spot cells (dropped after {REUSE_MAX_H} h)")
     print("wrote", PART, "| regions with alerts:", {k: len(v) for k, v in part["alerts"].items()}, "| forecast regions:", list(part["forecast"]))
 
 

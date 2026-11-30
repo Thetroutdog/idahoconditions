@@ -1,0 +1,127 @@
+{
+ "_note": "Hand-edited. Copy the newest pass from the notes folder ski-status.md. status: open | limited | weekends | closed | unknown. label (optional) overrides the pill text; opening (closed areas) is free text. A row older than 9 days shows 'Check the area'.",
+ "asOf": "2026-11-30",
+ "spots": {
+  "panhandle-schweitzer": {
+   "status": "limited",
+   "label": "Limited ops",
+   "detail": "Limited operations: Basin Express and the Musical Carpet are running, with Midway the one run open.",
+   "url": "https://www.schweitzer.com/mountain-info/mountain-report",
+   "checkedAt": "2026-11-30"
+  },
+  "panhandle-silver-mountain": {
+   "status": "closed",
+   "detail": "Lifts 0 of 7 open.",
+   "url": "https://silvermt.com/snow-report/",
+   "checkedAt": "2026-11-30"
+  },
+  "panhandle-lookout-pass": {
+   "status": "closed",
+   "detail": "Closed until more snow arrives.",
+   "url": "https://skilookout.com/snow-report",
+   "checkedAt": "2026-11-30"
+  },
+  "clearwater-bald-mountain": {
+   "status": "closed",
+   "detail": "The area's page shows nothing for 2026-27 yet.",
+   "url": "https://skibaldmountain.com/",
+   "checkedAt": "2026-11-30"
+  },
+  "clearwater-cottonwood-butte": {
+   "status": "closed",
+   "detail": "The area's page shows nothing for 2026-27 yet.",
+   "url": "https://www.cottonwoodbutte.org/",
+   "checkedAt": "2026-11-30"
+  },
+  "clearwater-snowhaven": {
+   "status": "closed",
+   "opening": "Dec 19",
+   "detail": "Weather dependent; needs enough snow.",
+   "url": "https://grangeville.us/snowhaven-facebook2/ski-tickets-and-hours-of-operation/",
+   "checkedAt": "2026-11-30"
+  },
+  "southwest-bogus-basin": {
+   "status": "weekends",
+   "detail": "Closed midweek; next open Saturday Dec 5 if conditions allow.",
+   "url": "https://bogusbasin.org/your-mountain/trails-grooming/",
+   "checkedAt": "2026-11-30"
+  },
+  "southwest-brundage-mountain": {
+   "status": "weekends",
+   "detail": "Closed midweek; open weekends as terrain allows.",
+   "url": "https://brundage.com/on-the-mountain/snow-report/",
+   "checkedAt": "2026-11-30"
+  },
+  "southwest-tamarack-resort": {
+   "status": "closed",
+   "detail": "Not announced yet; 0 lifts running.",
+   "url": "https://tamarackidaho.com/the-mountain/snow-report",
+   "checkedAt": "2026-11-30"
+  },
+  "southwest-little-ski-hill": {
+   "status": "closed",
+   "opening": "Dec 18",
+   "detail": "Conditions permitting.",
+   "url": "https://payettelakesskiclub.org/pages/little-ski-hill",
+   "checkedAt": "2026-11-30"
+  },
+  "magic-valley-sun-valley-bald-mountain-dollar": {
+   "status": "open",
+   "detail": "2 of 12 lifts and 11 of 109 trails open.",
+   "url": "https://www.sunvalley.com/the-mountain/mountain-report",
+   "checkedAt": "2026-11-30"
+  },
+  "magic-valley-pomerelle": {
+   "status": "closed",
+   "detail": "Lifts 0 of 3 open.",
+   "url": "https://www.pomerelle.com/conditions",
+   "checkedAt": "2026-11-30"
+  },
+  "magic-valley-soldier-mountain": {
+   "status": "closed",
+   "opening": "Opening soon",
+   "detail": "No status posted yet.",
+   "url": "https://soldiermountain.com/",
+   "checkedAt": "2026-11-30"
+  },
+  "magic-valley-magic-mountain": {
+   "status": "closed",
+   "detail": "Page lists holiday hours Dec 28 to Jan 5; no earlier date posted.",
+   "url": "https://magicmountainresort.com/",
+   "checkedAt": "2026-11-30"
+  },
+  "magic-valley-rotarun": {
+   "status": "limited",
+   "label": "Limited",
+   "detail": "Wed and Fri 6-9 PM, Sat and Sun 11 AM-3 PM; free community night Wednesdays starting Jan 7.",
+   "url": "https://rotarun.org/",
+   "checkedAt": "2026-11-30"
+  },
+  "southeast-pebble-creek": {
+   "status": "closed",
+   "opening": "mid-December",
+   "detail": "Projected opening.",
+   "url": "https://pebblecreekskiarea.com/snow-report/",
+   "checkedAt": "2026-11-30"
+  },
+  "upper-snake-kelly-canyon": {
+   "status": "closed",
+   "opening": "Dec 5",
+   "detail": "Opening day.",
+   "url": "https://kellycanyonresort.com/",
+   "checkedAt": "2026-11-30"
+  },
+  "upper-snake-grand-targhee-wy-idaho-access": {
+   "status": "open",
+   "detail": "4 of 6 lifts and 59 of 95 runs open.",
+   "url": "https://www.grandtarghee.com/the-mountain/cams-conditions/mountain-report",
+   "checkedAt": "2026-11-30"
+  },
+  "salmon-lost-trail-powder-mountain": {
+   "status": "closed",
+   "detail": "Open Thursday to Sunday once running.",
+   "url": "https://losttrail.com/snow-report/",
+   "checkedAt": "2026-11-30"
+  }
+ }
+}

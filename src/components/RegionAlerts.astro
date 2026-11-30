@@ -2,7 +2,8 @@
 // Full alerts and conditions for one region: NWS alerts, roads (Idaho 511), air quality, wildfires, prescribed burns.
 // Every source gets a card so an empty one reads "none reported" instead of vanishing.
 import { conditions, fmtTime } from '../lib/conditions.js';
-import { airDetail, alertHref, alertGist, alertLink, roadInfo, IDAHO511, BAR_LABEL, shortReason, fireLinks, forestFireLinks, fireFacts, fireLinksFor } from '../lib/regionview.js';
+import AlertGroupLine from './AlertGroupLine.astro';
+import { groupAlerts, airDetail, alertHref, alertGist, alertLink, roadInfo, IDAHO511, BAR_LABEL, shortReason, fireLinks, forestFireLinks, fireFacts, fireLinksFor } from '../lib/regionview.js';
 import AqiValue from './AqiValue.astro';
 const { id, name } = Astro.props;
 const r = conditions.regions[id];
@@ -24,7 +25,7 @@ const moreFire = fireLinks(id), forestFire = forestFireLinks(id);
 const clean = (t, n = 190) => { const x = (t ?? '').replace(/\s+/g, ' ').trim(); return x.length <= n ? x : x.slice(0, n).replace(/\s+\S*$/, '') + '…'; };
 const wMore = Math.max(0, road.winter.length - 8);
 const until = (a) => (a.ends ? fmtTime(a.ends, tz) : 'further notice');
-const shownAlerts = alerts.slice(0, 5), moreAlerts = alerts.slice(5);
+const alertGroups = groupAlerts(alerts), shownAlerts = alertGroups.slice(0, 5), moreAlerts = alertGroups.slice(5);
 const fireList = [...fires].sort((a, b) => (b.acres ?? 0) - (a.acres ?? 0));
 const shownFires = fireList.slice(0, 5), moreFires = fireList.slice(5);
 const shownHwy = road.hwy.slice(0, 6), moreHwy = road.hwy.slice(6);
@@ -39,13 +40,12 @@ const shownHwy = road.hwy.slice(0, 6), moreHwy = road.hwy.slice(6);
       <span>Checked: NWS alerts, Idaho 511 closures, air quality and wildfires.{road.winter.length > 0 && ' Winter road conditions are listed below.'}</span></div>
   )}
 
-  <article class="alert-card" data-alert-group>
-    <h3>Weather alerts <span data-alert-chip data-none="None" class={`chip ${!nwsFresh ? 'gray' : alerts.length ? 'amber' : 'green'}`}>{!nwsFresh ? 'Out of date' : alerts.length ? `${alerts.length} active` : 'None'}</span></h3>
+  <article class="alert-card" data-alert-group data-empty-text="No NWS alerts for this region." data-empty-class="quiet">
+    <h3>Weather alerts <span data-alert-chip data-none="None" class={`chip ${!nwsFresh ? 'gray' : alerts.length ? 'amber' : 'green'}`}>{!nwsFresh ? 'Out of date' : alerts.length ? `${alertGroups.length} active` : 'None'}</span></h3>
     {!nwsFresh ? <p>National Weather Service alerts are out of date (last checked {fmtTime(nwsAt, tz)}). <a href={alertLink(id)} target="_blank" rel="noopener noreferrer">Check the NWS directly</a>.</p>
       : alerts.length ? (<>
-        <ul data-alert-list>{shownAlerts.map((a) => <li data-alert-item data-ends={a.ends ?? undefined}><strong>{a.event}</strong> until {until(a)}{a.countsTowardLevel === false && <span class="quiet"> · part of the region</span>} · <a href={alertHref(a, id)} target="_blank" rel="noopener noreferrer">Details</a>{alertGist(a) && <><br /><span class="quiet">{alertGist(a)}</span></>}</li>)}</ul>
-        {moreAlerts.length > 0 && <details data-alert-list><summary>Show {moreAlerts.length} more</summary><ul>{moreAlerts.map((a) => <li data-alert-item data-ends={a.ends ?? undefined}><strong>{a.event}</strong> until {until(a)}{a.countsTowardLevel === false && <span class="quiet"> · part of the region</span>} · <a href={alertHref(a, id)} target="_blank" rel="noopener noreferrer">Details</a>{alertGist(a) && <><br /><span class="quiet">{alertGist(a)}</span></>}</li>)}</ul></details>}
-        <p class="quiet" data-alert-empty hidden>No NWS alerts for this region.</p>
+        <ul data-alert-list>{shownAlerts.map((g) => <AlertGroupLine g={g} tz={tz} tagPart />)}</ul>
+        {moreAlerts.length > 0 && <details data-alert-list><summary>Show {moreAlerts.length} more</summary><ul>{moreAlerts.map((g) => <AlertGroupLine g={g} tz={tz} tagPart />)}</ul></details>}
       </>)
       : <p class="quiet">No NWS alerts for this region.</p>}
     <div class="src src-row"><span>National Weather Service{nwsAt ? ` · ${fmtTime(nwsAt, tz)}` : ''}</span><a href="/weather/">See statewide weather alerts page</a></div>
@@ -59,7 +59,7 @@ const shownHwy = road.hwy.slice(0, 6), moreHwy = road.hwy.slice(6);
     {road.live && !road.hwy.length && <p class="quiet">No highway closures reported.</p>}
     {road.live && road.passes.length > 0 && (<>
       <h4>Mountain passes</h4>
-      <ul>{road.passes.map((p) => <li><strong>{p.name}</strong> <span class="quiet">{[p.highway, p.elevationFt ? `${p.elevationFt.toLocaleString('en-US')} ft` : ''].filter(Boolean).join(' · ')}</span>{p.cond ? <>: {p.cond}{p.near && <span class="quiet"> (nearest road segment)</span>}</> : <span class="quiet">: see Idaho 511</span>}</li>)}</ul>
+      <ul>{road.passes.map((p) => <li><strong>{p.name}</strong> <span class="quiet">{[p.highway, p.elevationFt ? `${p.elevationFt.toLocaleString('en-US')} ft` : ''].filter(Boolean).join(' · ')}</span>{p.cond ? <>: {p.cond}{p.near && <span class="quiet"> (nearest road segment)</span>}</> : <span class="quiet">{p.manual ? <>: No conditions reported by Idaho 511. Check <a href={IDAHO511} target="_blank" rel="noopener noreferrer">Idaho 511</a> and the ITD cameras.</> : ': see Idaho 511'}</span>}</li>)}</ul>
       <p class="quiet">A pass shows the reported condition of the highway segment that names it or, failing that, the nearest reported segment on the same highway within 10 miles. Idaho 511 does not publish a separate pass report, so passes we can’t match to a segment say “see Idaho 511.”</p>
     </>)}
     {road.winter.length > 0 && (<>
@@ -85,7 +85,7 @@ const shownHwy = road.hwy.slice(0, 6), moreHwy = road.hwy.slice(6);
       {moreFires.length > 0 && <details><summary>Show {moreFires.length} more</summary><ul>{moreFires.map((f) => <li><strong>{f.name}</strong>{f.county && `, ${f.county} County`}: {f.acres ?? '?'} acres{f.containmentPct != null && `, ${f.containmentPct}% contained`}<br /><span class="quiet">{fireFacts(f, tz)}</span>{fireLinksFor(f, moreFire).length > 0 && <><br /><span class="quiet">{fireLinksFor(f, moreFire).map((l, i, a) => <><a href={l.href} target="_blank" rel="noopener noreferrer">{l.label}</a>{i < a.length - 1 ? ' · ' : ''}</>)}</span></>}</li>)}</ul></details>}
     </>) : <p class="quiet">No wildfires reported in this region.</p>}
     <p class="quiet fire-links">More fire info: {moreFire.map((l, i) => <><a href={l.href} target="_blank" rel="noopener noreferrer">{l.label}</a>{i < moreFire.length - 1 ? ' · ' : ''}</>)}</p>
-    <div class="src src-row"><span>NIFC</span><a href={`/fire/#fire-${id}`}>See statewide fire page</a></div>
+    <div class="src src-row"><span>NIFC</span><a href="/fire/">See statewide fire page</a></div>
   </article>
 
   <article class="alert-card" id="prescribed-burns">
@@ -94,7 +94,7 @@ const shownHwy = road.hwy.slice(0, 6), moreHwy = road.hwy.slice(6);
       ? <details><summary>Show all {burns.length}</summary><ul>{burns.map((f) => <li>{f.name}: {f.acres ?? '?'} acres{f.county && `, ${f.county} County`}</li>)}</ul></details>
       : <ul>{burns.map((f) => <li>{f.name}: {f.acres ?? '?'} acres{f.county && `, ${f.county} County`}</li>)}</ul>}
     {forestFire.length > 0 && <p class="quiet fire-links">Burn plans and local fire info: {forestFire.map((l, k) => <><a href={l.href} target="_blank" rel="noopener noreferrer">{l.label}</a>{k < forestFire.length - 1 ? ' · ' : ''}</>)}</p>}
-    <div class="src src-row"><span>NIFC</span><a href={`/fire/#fire-${id}`}>See statewide fire page</a></div>
+    <div class="src src-row"><span>NIFC</span><a href="/fire/">See statewide fire page</a></div>
   </article>
   <p class="quiet">Conditions change fast and data can be late. Check <a href="https://www.weather.gov/" target="_blank" rel="noopener noreferrer">weather.gov</a> and <a href={IDAHO511} target="_blank" rel="noopener noreferrer">511.idaho.gov</a> before you go.</p>
 </section>

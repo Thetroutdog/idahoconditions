@@ -46,6 +46,37 @@ const BOISE_NOW = new Date();
 export const month = Number(BOISE_NOW.toLocaleString('en-US', { timeZone: 'America/Boise', month: 'numeric' }));
 export const monthName = BOISE_NOW.toLocaleString('en-US', { timeZone: 'America/Boise', month: 'long' });
 
+// ---- Ski area status: data/ski_status.json is hand-edited from the weekly scan (notes folder ski-status.md). One entry per ski spot id. ----
+const skiFile = readJson('ski_status.json', { asOf: null, spots: {} });
+const SKI_STALE_DAYS = 9; // an older entry shows "Check the area" instead of a stale status
+const isoDay = (iso) => Math.floor(Date.parse(`${iso}T00:00:00Z`) / 86400000);
+const todayIso = BOISE_NOW.toLocaleDateString('en-CA', { timeZone: 'America/Boise' });
+const shortDay = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+export function skiStatusOf(spot) {
+  const e = spot.activity === 'ski' ? skiFile.spots?.[spot.id] : null;
+  if (!e) return null;
+  const old = !e.checkedAt || todayIso !== e.checkedAt && isoDay(todayIso) - isoDay(e.checkedAt) > SKI_STALE_DAYS;
+  const asOf = e.checkedAt ? `as of ${shortDay(e.checkedAt)}` : '';
+  if (old || e.status === 'unknown') return { kind: 'unknown', text: 'Check the area', cls: 'muted', detail: '', url: e.url, asOf };
+  const opens = e.opening ? (/^open/i.test(e.opening) ? e.opening : `Opens ${e.opening}`) : '';
+  const m = {
+    open: { text: e.label || 'Open', cls: '' }, limited: { text: e.label || 'Limited', cls: 'amber' }, weekends: { text: e.label || 'Open weekends', cls: 'amber' },
+    closed: { text: opens || 'Not open yet', cls: 'muted' },
+  }[e.status];
+  if (!m) return { kind: 'unknown', text: 'Check the area', cls: 'muted', detail: '', url: e.url, asOf };
+  return { kind: e.status, ...m, detail: e.detail || '', url: e.url, asOf };
+}
+// "2 open, 2 limited, 2 open weekends, 13 not open yet or unchecked · as of Nov 30" for a list of ski spots (null when there is no status data).
+export function skiCounts(list) {
+  const sts = list.map(skiStatusOf);
+  if (!list.length || sts.some((x) => !x)) return null;
+  const n = (k) => sts.filter((x) => x.kind === k).length;
+  const rest = sts.filter((x) => x.kind === 'closed' || x.kind === 'unknown').length;
+  const bits = [[n('open'), 'open'], [n('limited'), 'limited'], [n('weekends'), 'open weekends'], [rest, 'not open yet or unchecked']].filter(([c]) => c > 0).map(([c, w]) => `${c} ${w}`);
+  return `${bits.join(', ')}${skiFile.asOf ? ` · as of ${shortDay(skiFile.asOf)}` : ''}`;
+}
+export const seasonTag = (slug, list) => (slug === 'ski' && skiCounts(list)) || seasonLabel[seasonState(slug)].toLowerCase();
+
 // Trail activities are not shut for the winter (low trails and the Boise foothills stay usable), so their out-of-season label reads "Low season", not "Off season".
 const lowWord = (slug) => (slug === 'hike' || slug === 'mtb' ? 'Low season' : 'Off season');
 // 'in' | 'pre' | 'low'
@@ -204,6 +235,7 @@ function forecastBlock(spot, tzArg) {
   const last = week.length ? days[days.length - 1].date : null;
   return {
     winter, hasSnow, snowLevel: hasSnow && lvlLo.length ? { lo: Math.min(...lvlLo), hi: Math.max(...lvlHi) } : null, todaySnow: hasSnow && week[0].name === 'Today' && (week[0].snow ?? 0) > 0,
+    reusedAt: g.reused && g.fetchedAt ? fmtTime(g.fetchedAt, tz) : null,
     atFt: winter && typeof g.elevationFt === 'number' ? Math.round(g.elevationFt / 10) * 10 : null,
     which, hours: winter ? [] : pick.map((r) => ({ label: hourLabel(r.h), temp: r.temp, wind: r.wind, pop: r.pop })), hoursAt: !winter && pick.length && g.fetchedAt ? fmtTime(g.fetchedAt, tz) : null,
     todayText: winter ? [] : first.date === now.date || !first.date ? [first.detail, first.hi != null && first.nightDetail ? `Tonight: ${first.nightDetail}` : null].filter(Boolean) : [],
@@ -256,7 +288,9 @@ export function spotView(spot, tz) {
   let fx = null;
   if (FX_ACTS.has(spot.activity)) fx = forecastBlock(spot, tz);
   if (spot.activity === 'golf' && fl) { more = fx ? null : fl; verdict = forecastLine(o, false); } // with the forecast block, "Today's forecast" replaces the old "Full forecast" toggle
-  return { ...spot, sources: links, pill, metric, verdict, more, fx, chips: chipsFor(spot, state, rd) };
+  const areaStatus = skiStatusOf(spot);
+  if (areaStatus?.detail) verdict = `${areaStatus.detail} ${verdict}`;
+  return { ...spot, sources: links, pill, metric, verdict, more, fx, areaStatus, chips: chipsFor(spot, state, rd) };
 }
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -266,10 +300,12 @@ export function seasonClause(slug) {
 }
 export function rollup(list, slug, extra = '') {
   const live = list.filter((s) => readingFor(s)).length;
-  return `${plural(list.length, 'spot')}${extra}. ${seasonClause(slug)}${live ? ` ${live} with a live reading.` : ''}`;
+  const sk = slug === 'ski' ? skiCounts(list) : null; // ski: real per-area status instead of the month rule
+  return `${plural(list.length, 'spot')}${extra}. ${sk ?? seasonClause(slug)}${live ? ` ${live} with a live reading.` : ''}`;
 }
 export function tileSummary(slug, count) {
   const s = seasonState(slug);
+  if (slug === 'ski' && skiFile.asOf && s !== 'low') return `Status by area, as of ${shortDay(skiFile.asOf)}. Open the list for each area.`;
   return s === 'low' ? `${lowWord(slug)} in ${monthName}. Spots and links are still here.` : s === 'pre' ? 'Preseason. Opening dates come from each area.' : 'In season. Open the list for sources and links.';
 }
 

@@ -3,7 +3,7 @@ import PageHero from './PageHero.astro';
 import SpotTable from './SpotTable.astro';
 import { conditions, fmtTime } from '../lib/conditions.js';
 import { NOTES } from '../lib/site.js';
-import { regions, activityBySlug, activityTitle, spotsFor, spotView, rollup, seasonState, seasonLabel } from '../lib/catalog.js';
+import { regions, activityBySlug, activityTitle, spotsFor, spotView, rollup, seasonState, seasonLabel, seasonTag } from '../lib/catalog.js';
 const { slug } = Astro.props;
 const act = activityBySlug[slug];
 const all = spotsFor(slug);
@@ -14,7 +14,7 @@ const noun = slug === 'ski' ? 'areas' : 'spots';
 <main>
   <div class="wrap">
     <nav class="crumb" aria-label="Breadcrumb"><a href="/">Idaho</a><span aria-hidden="true"> / </span><strong style="color:var(--ink);font-weight:600">{act.name}</strong></nav>
-    <PageHero title={`Idaho ${activityTitle(slug)}.`} lede={`All ${all.length} ${noun} in the catalog, grouped by region. Filter with the chips, or open a region for its own table.`} updated={updated} meta={[`Statewide · ${seasonLabel[seasonState(slug)].toLowerCase()}`]} />
+    <PageHero title={`Idaho ${activityTitle(slug)}.`} lede={`All ${all.length} ${noun} in the catalog, grouped by region. Filter with the chips, or open a region for its own table.`} updated={updated} meta={[`Statewide · ${seasonTag(slug, all)}`]} />
     <div class="chips-row">
       <div class="chips" role="group" aria-label="Filter by region" data-region-chips>
         <a class="chip-btn is-on" href={`/${slug}/`} data-region-chip="" data-keep-scroll data-astro-prefetch aria-current="page">All<span class="cnt">{all.length}</span></a>

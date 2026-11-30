@@ -26,6 +26,7 @@ const glance = t0 ? ` · ${pts[0].name} ${t0.hi != null ? `${t0.hi}°` : `low ${
             </li>
           ))}
         </ol>
+        {p.reused && p.fetchedAt && <p class="fc7-src">Forecast from {fmtTime(p.fetchedAt, r.tz)}. The National Weather Service didn't update.</p>}
         <p class="fc7-src">National Weather Service{r.forecast.updated ? ` · ${fmtTime(r.forecast.updated, r.tz)}` : ''}{p.discussion && <> · <a href={p.discussion} target="_blank" rel="noopener noreferrer">Forecaster discussion<span class="vh"> (opens in a new tab)</span></a></>}</p>
       </div>
     ))}

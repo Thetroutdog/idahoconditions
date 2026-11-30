@@ -1,0 +1,18 @@
+---
+// One grouped NWS alert line (see groupAlerts in lib/regionview.js): event name, a count when several alerts share it, the earliest end, and the individual
+// alerts behind a <details> (no JavaScript). Used by the region page and /weather/.
+import { alertHref, alertGist } from '../lib/regionview.js';
+import { fmtTime } from '../lib/conditions.js';
+const { g, tz = 'America/Boise', tagPart = false } = Astro.props;
+const until = (end) => (end ? fmtTime(end, tz) : 'further notice');
+const first = g.items[0];
+---
+<li data-alert-item data-ends={g.endsLast ?? undefined}>
+  <strong>{g.event}</strong>{g.count > 1 && <span class="quiet"> ×{g.count}</span>} until {until(g.endsFirst)}{tagPart && g.part && <span class="quiet"> · part of the region</span>} · <a href={alertHref(first)} target="_blank" rel="noopener noreferrer">Details</a>
+  {alertGist(first) && <><br /><span class="quiet">{alertGist(first)}</span></>}
+  {g.count > 1 && (
+    <details class="alert-zones"><summary>Show all {g.count}</summary>
+      <ul>{g.items.map((a) => <li>until {until(a.ends)} · <a href={alertHref(a)} target="_blank" rel="noopener noreferrer">Details</a></li>)}</ul>
+    </details>
+  )}
+</li>
