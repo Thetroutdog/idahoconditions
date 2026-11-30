@@ -25,6 +25,17 @@ export function asOfLabel(iso, tz) {
     : d.toLocaleDateString('en-US', { timeZone: tz, month: 'short', day: 'numeric' });
 }
 
+// R2R wording: "feed as of Nov 29", plus "Nov 30 written report is newer" when the latest written report's day (item.reportDate, YYYY-MM-DD, Boise) is after the feed's day.
+export function feedLabel(item, tz) {
+  const when = asOfLabel(item.asOf, tz);
+  let newer = null;
+  if (item.asOf && item.reportDate) {
+    const feedDay = new Date(item.asOf).toLocaleDateString('en-CA', { timeZone: tz });
+    if (item.reportDate > feedDay) newer = `${new Date(`${item.reportDate}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })} written report is newer`;
+  }
+  return { when, newer };
+}
+
 // The local sections for a region (and, on an activity page, only those tagged for that activity), in fixed order.
 export function localFor(regionId, activity = null) {
   const r = conditions.regions[regionId];
@@ -36,7 +47,10 @@ export function localFor(regionId, activity = null) {
     .map((s) => {
       const stale = !!s.item.stale;
       const when = asOfLabel(s.item.asOf, tz);
+      const feed = s.key === 'r2r'; // the Ridge to Rivers date is the trail-feed date, not the written report's
+      const fl = feed ? feedLabel(s.item, tz) : null;
+      const tail = fl?.newer ? ` · ${fl.newer}` : '';
       return { ...s, chip: { label: stale ? 'Not current' : s.item.verdict, tone: stale ? 'gray' : s.item.tone || 'neutral' },
-        glance: stale ? `${s.staleLabel ?? 'last report'} ${when}` : s.item.asOf ? `as of ${when}` : '' };
+        glance: stale ? (feed ? `feed as of ${when}${tail}` : `${s.staleLabel ?? 'last report'} ${when}`) : s.item.asOf ? `${feed ? 'feed as of' : 'as of'} ${when}${tail}` : '' };
     });
 }

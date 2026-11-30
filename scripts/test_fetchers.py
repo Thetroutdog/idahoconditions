@@ -380,3 +380,13 @@ finally:
 _ids = {p["id"]: p for p in _out["southwest"]["points"]}
 assert set(_ids) == {"p1", "p2"} and _ids["p1"].get("reused") is True and not _ids["p2"].get("reused") and _st["region"] == 1, _out
 print("nws reuse tests ok")
+
+# --- R2R written-report date from homepage cards
+import fetch_r2r as _r2
+_html = ('<a href="/condition-reports/november-30-trail-report/"><img alt="1130 Scotts"><h3>November 30 Trail Report</h3><p>11/30/2026 12:00 P.M.</p></a>'
+         '<a href="https://www.ridgetorivers.org/condition-reports/november-27-trail-report/">November 27 Trail Report 11/27/2026 8:00 A.M.</a>'
+         '<a href="/condition-reports">View All</a><a href="/condition-reports/december-25-trail-report/">12/25/2026 8:00 A.M.</a>')
+assert _r2.report_date(_html, dt.date(2026, 11, 30)) == "2026-11-30"  # newest card; the far-future placeholder and "View All" are ignored
+assert _r2.report_date(_html) == "2026-12-25" and _r2.report_date("<p>nothing</p>") is None and _r2.report_date("") is None
+assert _r2.summarize([{"TrailSubSystem": "A", "Condition": "Dry", "last_edited_date": 1796000000000}], written="2026-11-30")["reportDate"] == "2026-11-30"
+print("r2r report date tests ok")

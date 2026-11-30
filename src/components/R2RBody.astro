@@ -1,7 +1,7 @@
 ---
 // Ridge to Rivers (City of Boise) trail status for the Boise foothills. The counts and area lines are our summary of their trail reports (see
 // scripts/fetch_r2r.py), worded as ours: only the closure notes are their text. Areas are listed with counts, never trail by trail.
-import { asOfLabel } from '../lib/local.js';
+import { asOfLabel, feedLabel } from '../lib/local.js';
 const { item, tz, compact = false } = Astro.props;
 const c = item.counts ?? {};
 const closedTrails = (item.closed ?? []).reduce((n, g) => n + g.trails.length, 0);
@@ -12,6 +12,7 @@ const line = (list) => list.map((a) => `${a.name} (${counts(a)})`).join(' · ');
 const muddy = item.suggestAllWeather;
 const summer = new Date().getMonth() >= 4 && new Date().getMonth() <= 9; // May to October
 const asOf = asOfLabel(item.asOf, tz);
+const newer = feedLabel(item, tz).newer;
 const areas = item.subsystems ?? [];
 const showEarly = areas.some((a) => a['frozen-am']);
 const awAreas = item.allWeather?.areas ?? [];
@@ -19,13 +20,13 @@ const awAreas = item.allWeather?.areas ?? [];
 {item.stale ? (
   <p class="local-lead">{summer
     ? 'Ridge to Rivers typically stops posting trail conditions in summer. Check their map for closures before you go.'
-    : `Ridge to Rivers has not updated trail conditions recently (last update ${asOf}). Check their map for today.`}</p>
+    : `Ridge to Rivers has not updated trail conditions recently (trail feed as of ${asOf}). Check their map for today.`}{newer ? ` ${newer}.` : ''}</p>
 ) : (
   <>
     {c.muddy > 0 && <p class="local-lead">Muddy trails get rutted fast. If you hit mud, turn around.</p>}
     {muddy && <p class="local-lead"><strong>Suggest sticking to all-weather trails or the Greenbelt today.</strong></p>}
     <p class="local-line"><strong>{item.verdict}.</strong></p>
-    <p class="local-line">{item.summary} Ridge to Rivers trail reports, as of {asOf}.</p>
+    <p class="local-line">{item.summary} Ridge to Rivers trail feed, as of {asOf}.{newer && <> {newer}.</>}</p>
     {item.driest?.length > 0 && <p class="local-line"><strong>Driest areas right now:</strong>{' '}{line(item.driest)}</p>}
     {!item.driest?.length && muddy && <p class="local-line"><strong>No area is mostly dry right now.</strong></p>}
     {item.frozenAreas?.length > 0 && <p class="local-line"><strong>Frozen or snow-covered:</strong>{' '}{line(item.frozenAreas)}</p>}

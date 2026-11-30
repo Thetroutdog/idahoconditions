@@ -3,7 +3,8 @@
 One small ArcGIS query (about 270 staff-set trail rows, no geometry, no key). Staff set mud/dry/frozen/closed, usually early in the day.
 Trail conditions: Ridge to Rivers (City of Boise). R2R staff confirmed scraping is fine with City of Boise credit (docs/reviews/ic_data_terms_check.md in the notes).
 Failure (HTTP/JSON error, an ArcGIS error body, zero rows) raises, so run_part keeps the last data. A stale report (newest row over 72 h old) is not a failure.
-The written daily report and its photo are a separate, later step (not in this file)."""
+The written daily report and its photo are a separate, later step (not in this file). Only the DATE of the newest written report is read, from the cards on the
+R2R homepage (best effort: a failure there leaves reportDate empty and never fails the run), so the page can say when the written report is newer than the feed."""
 import datetime as dt, re
 from ic_common import *
 
@@ -64,7 +65,30 @@ def rows():
         off += len(d["features"])
 
 
-def summarize(rs, now=None):
+HOME_URL = "https://www.ridgetorivers.org/"
+CARD = re.compile(r"<a\b[^>]*href=[\"'][^\"']*condition-reports/[^\"']+[\"'][^>]*>(.*?)</a>", re.I | re.S)
+CARD_DATE = re.compile(r"\b(\d{1,2})/(\d{1,2})/(\d{4})\b")
+
+
+def report_date(html, today=None):
+    """Newest written-report date (YYYY-MM-DD) among the homepage condition-report cards (each card is a link whose text ends with e.g. 11/30/2026 12:00 P.M.).
+    None when no card has a readable date. A date in the future (more than a day ahead) is ignored. Not read from the /condition-reports/ index or the sitemap."""
+    best = None
+    for m in CARD.finditer(html or ""):
+        d = CARD_DATE.search(re.sub(r"<[^>]+>", " ", m.group(1)))
+        if not d:
+            continue
+        try:
+            day = dt.date(int(d.group(3)), int(d.group(1)), int(d.group(2)))
+        except ValueError:
+            continue
+        if today and day > today + dt.timedelta(days=1):
+            continue
+        best = max(best, day) if best else day
+    return best.isoformat() if best else None
+
+
+def summarize(rs, now=None, written=None):
     now = now or now_utc()
     if not rs:
         raise RuntimeError("R2R returned zero trail rows")
@@ -132,11 +156,17 @@ def summarize(rs, now=None):
             "suggestAllWeather": verdict in MUDDY_VERDICTS,
             "allWeather": {"count": len(allw), "areas": [{"name": k, "count": v} for k, v in sorted(aw_areas.items(), key=lambda kv: (-kv[1], kv[0]))]},
             "closed": sorted(closed.values(), key=lambda g: -len(g["trails"])), "originalText": original,
-            "url": PAGE_URL, "mapUrl": MAP_URL, "credit": CREDIT}
+            "reportDate": written, "url": PAGE_URL, "mapUrl": MAP_URL, "credit": CREDIT}
 
 
 def fetch():
-    return {REGION: {"local": {"r2r": summarize(rows())}}}
+    s = summarize(rows())
+    try:  # best effort: only the written report's date, from the homepage cards
+        s["reportDate"] = report_date(http_text(HOME_URL, timeout=30), now_utc().astimezone().date())
+        print("R2R written report date:", s["reportDate"] or "none found on the homepage cards")
+    except Exception as e:
+        print("R2R written report date skipped:", type(e).__name__, str(e)[:100])
+    return {REGION: {"local": {"r2r": s}}}
 
 
 if __name__ == "__main__":
