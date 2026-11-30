@@ -311,3 +311,35 @@ except OSError:
     assert len(_calls) == 2
 _nws.get, _nws.time.sleep = _g0, _s0
 print("retry tests ok")
+
+# --- airnow reporting areas (observed rows): synthetic file, layout as documented in fetch_airnow_forecast.py
+import fetch_airnow_areas as faa
+def _row(dtype, area, lat, lon, par, aqi, cat, st="ID", flag="Y", date="11/30/26", tm="07:00", tz="MST"):
+    return "|".join([date, date, tm, tz, "1", dtype, flag, area, st, str(lat), str(lon), par, str(aqi), cat, "No", "", "x"])
+_txt = "\n".join([
+    _row("O", "Boise", 43.6, -116.2, "PM2.5", 38, "Good", tm="7:00", tz="PST"), _row("O", "Boise", 43.6, -116.2, "OZONE", 52, "Moderate", flag="N"),
+    _row("O", "Lewiston", 46.4, -117.0, "PM2.5", -999, "Good"), _row("F", "Boise", 43.6, -116.2, "PM2.5", 60, "Moderate"),
+    _row("O", "Missoula", 46.9, -114.0, "PM2.5", 20, "Good", st="MT"), _row("O", "Nowhere", 10.0, 10.0, "PM2.5", 20, "Good"),
+    _row("O", "Odd", 43.6, -116.2, "PM2.5", 20, "Good", tz="XXX")])
+_rows = faa.parse(_txt)
+assert [r["area"] for r in _rows] == ["Boise", "Boise", "Nowhere"], _rows  # Idaho observed with an AQI and a known zone only
+assert _rows[0]["at"] == "2026-11-30T07:00:00-08:00" and _rows[1]["at"] == "2026-11-30T07:00:00-07:00"  # "7:00" (no leading zero) reads
+_b = faa.build_regions(_rows)
+_flat = [a for v in _b.values() for a in v["airAreas"]]
+assert [a["name"] for a in _flat] == ["Boise"] and _flat[0]["aqi"]["value"] == 52 and _flat[0]["category"] == "Moderate", _flat  # worst category wins; off-map area skipped
+try:
+    faa.parse("not the file\nat all"); raise SystemExit("bad layout must raise")
+except RuntimeError:
+    pass
+_fresh = c.now_utc().isoformat()
+_reg = {"air": {"points": [{"id": "ketchum", "name": "Ketchum / Sun Valley", "aqi": c.reading(40, "AQI", _fresh, "AirNow", True)}]}, "airAreas": _flat + [{"name": "Ketchum", "aqi": c.reading(20, "AQI", _fresh, "AirNow", True), "category": "Good", "pollutant": "PM2.5"}]}
+_flat[0]["aqi"]["observedAt"] = _fresh
+bc.merge_air_areas(_reg, c.now_utc())
+assert [p["name"] for p in _reg["air"]["points"]] == ["Boise", "Ketchum"] and "airAreas" not in _reg, _reg  # areas replace the town points
+_old = {"air": {"points": [{"id": "x", "name": "Salmon", "aqi": c.reading(40, "AQI", _fresh, "AirNow", True)}]}, "airAreas": [{"name": "Boise", "aqi": c.reading(20, "AQI", "2020-01-01T00:00:00+00:00", "AirNow", True)}]}
+bc.merge_air_areas(_old, c.now_utc())
+assert [p["name"] for p in _old["air"]["points"]] == ["Salmon"], _old  # stale areas: town points stay as the fallback
+_none = {"air": {"points": [{"id": "x", "name": "Salmon"}]}}
+bc.merge_air_areas(_none, c.now_utc())
+assert _none["air"]["points"][0]["name"] == "Salmon"  # areas fetch never worked: town points stay
+print("airnow areas tests ok")

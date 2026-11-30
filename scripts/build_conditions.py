@@ -265,6 +265,29 @@ def attach_pass_conditions(rd, now):
             p["roadCondition"] = None
 
 
+def merge_air_areas(region, now=None):
+    """The reporting-area readings (fetch_airnow_areas) are the source of truth for a region's air.points while at least one is recent; the town-point
+    readings (fetch_airnow) are only the fallback for a region with no recent area reading, or when the areas fetch has never worked. Replacing, not adding,
+    keeps a town point's monitor label (Craters of the Moon as "Ketchum / Sun Valley", Yellowstone as "Island Park") from sitting beside the real area."""
+    areas = region.pop("airAreas", None) or []
+    def recent(a):
+        t = (a.get("aqi") or {}).get("observedAt")
+        if now is None or not t:
+            return t is not None or now is None
+        return (now - dt.datetime.fromisoformat(t)).total_seconds() / 3600 <= CUT["air"][1]
+    if not any(recent(a) for a in areas):
+        return
+    seen, pts = set(), []
+    for a in areas:
+        key = " ".join(a["name"].lower().split())
+        if key in seen:
+            continue
+        seen.add(key)
+        pts.append({"id": "area-" + re.sub(r"[^a-z0-9]+", "-", key).strip("-"), "name": a["name"], "aqi": a["aqi"], "category": a.get("category"),
+                    "pollutant": a.get("pollutant"), "siteName": a.get("siteName"), "fromArea": True})
+    region["air"]["points"] = pts
+
+
 def apply_freshness(region, now):
     for sec, key_list in (("snow", ("depth", "swe", "depthChange24h", "pctOfMedian")), ("rivers", ("flow", "stage", "waterTemp"))):
         for item in region.get(sec, []):
@@ -332,6 +355,7 @@ def build(parts, now, ski_status=None):
                 r["roads"] = {"status": "missing", "passes": [], "closures": [], "restrictions": [], "preview": {**rd, "status": status}}
     bar_items = []
     for rid, r in regions.items():
+        merge_air_areas(r, now)
         apply_freshness(r, now)
         apply_fire_freshness(r, now)
         apply_local_freshness(r, parts, now)

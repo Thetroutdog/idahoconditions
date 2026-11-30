@@ -19,7 +19,7 @@ export function aqiColors(v) { const b = AQI_BANDS.find(([max]) => v <= max); re
 const CAT_TOP = [50, 100, 150, 200, 300, 301];
 export const ACTION_DAY_LABEL = 'Air quality action day';
 export const ACTION_DAY_NOTE = 'The air agency expects poor air and asks people to cut back on emissions, such as wood burning and idling. This is a forecast, not a current reading.';
-export const AIR_FORECAST_MAX_AGE_DAYS = 2; // an agency forecast issued more than this many days ago is hidden: its "Today" tile would be several days old
+export const AIR_FORECAST_MAX_AGE_DAYS = 3; // same as the build's AIR_FORECAST_MAX_DAYS: a Friday forecast still counts on Monday
 export function airForecastView(r, maxDays = 4) {
   const f = r.airForecast;
   if (!f?.areas?.length) return null;
@@ -162,9 +162,10 @@ export function statusStrip(id) {
     src: `Idaho 511${road.asOf ? ` · ${fmtTime(road.asOf, tz)}` : ''}`,
   };
   // Every monitored city in the region with a fresh reading, worst first. The card leads with the worst one and lists the rest below it.
-  const aqAll = r.air.points.filter((p) => p.aqi?.value != null && p.aqi?.status === 'fresh').sort((a, b) => b.aqi.value - a.aqi.value);
+  const aqFull = r.air.points.filter((p) => p.aqi?.value != null && p.aqi?.status === 'fresh').sort((a, b) => b.aqi.value - a.aqi.value);
+  const aqAll = aqFull.slice(0, 2); // region cards show the two worst places; the statewide /air/ page lists them all
   const aqLine = (p) => `${p.name} AQI ${p.aqi.value}${p.category ? ` ${p.category}` : ''}`;
-  const aqNew = aqAll.map((p) => p.aqi.observedAt).filter(Boolean).sort().at(-1);
+  const aqNew = aqFull.map((p) => p.aqi.observedAt).filter(Boolean).sort().at(-1);
   const fireList = r.fire.wildfires.filter((f) => f.status !== 'stale').sort((a, b) => (b.acres ?? 0) - (a.acres ?? 0));
   const fires = fireList.length;
   const burns = r.fire.prescribed.filter((f) => f.status !== 'stale').length;
