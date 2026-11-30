@@ -2,7 +2,7 @@
 // Full alerts and conditions for one region: NWS alerts, roads (Idaho 511), air quality, wildfires, prescribed burns.
 // Every source gets a card so an empty one reads "none reported" instead of vanishing.
 import { conditions, fmtTime } from '../lib/conditions.js';
-import { airDetail, airForecastView, alertHref, alertGist, alertLink, roadInfo, IDAHO511, BAR_LABEL, shortReason, fireLinks, forestFireLinks, fireFacts, fireLinksFor } from '../lib/regionview.js';
+import { airDetail, alertHref, alertGist, alertLink, roadInfo, IDAHO511, BAR_LABEL, shortReason, fireLinks, forestFireLinks, fireFacts, fireLinksFor } from '../lib/regionview.js';
 import AqiValue from './AqiValue.astro';
 const { id, name } = Astro.props;
 const r = conditions.regions[id];
@@ -10,7 +10,6 @@ const tz = r.tz;
 const nwsFresh = conditions.meta?.nwsFresh !== false; // the sample file has no flag
 const nwsAt = conditions.sources?.nws?.fetchedAt;
 const road = roadInfo(r);
-const hasAirForecast = !!airForecastView(r);
 const aqs = r.air.points.filter((p) => p.aqi?.status === 'fresh' && p.aqi.value !== null).sort((a, b) => b.aqi.value - a.aqi.value);
 const badAir = aqs.filter((p) => p.aqi.value >= 101);
 const fires = r.fire.wildfires.filter((f) => f.status !== 'stale');
@@ -49,7 +48,7 @@ const shownHwy = road.hwy.slice(0, 6), moreHwy = road.hwy.slice(6);
         <p class="quiet" data-alert-empty hidden>No NWS alerts for this region.</p>
       </>)
       : <p class="quiet">No NWS alerts for this region.</p>}
-    <div class="src">National Weather Service{nwsAt ? ` · ${fmtTime(nwsAt, tz)}` : ''}</div>
+    <div class="src src-row"><span>National Weather Service{nwsAt ? ` · ${fmtTime(nwsAt, tz)}` : ''}</span><a href={`/weather/#weather-${id}`}>See statewide weather alerts page</a></div>
   </article>
 
   <article class="alert-card" id="roads">
@@ -76,7 +75,7 @@ const shownHwy = road.hwy.slice(0, 6), moreHwy = road.hwy.slice(6);
   <article class="alert-card" id="air-quality">
     <h3>Air quality <span class={`chip ${!aqs.length ? 'gray' : badAir.length ? 'amber' : 'green'}`}>{!aqs.length ? 'No readings' : badAir.length ? 'Unhealthy pockets' : 'No unhealthy air'}</span></h3>
     {aqs.length ? <ul>{aqs.map((p) => <li>{p.name}: <AqiValue value={p.aqi.value} />{p.category && ` (${p.category})`}{airDetail(p) && <span class="quiet"> · {airDetail(p)}</span>}</li>)}</ul> : <p class="quiet">No fresh air-quality readings.</p>}
-    <div class="src src-row"><span>AirNow (preliminary)</span>{hasAirForecast && <a href={`/air/#air-${id}`}>See air quality forecast</a>}</div>
+    <div class="src src-row"><span>AirNow (preliminary)</span><a href={`/air/#air-${id}`}>See statewide air quality page</a></div>
   </article>
 
   <article class="alert-card" id="wildfires">
