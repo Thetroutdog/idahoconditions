@@ -45,7 +45,7 @@ def fake(url, headers=None, timeout=60):
         ms = lambda days: int((now - dt.timedelta(days=days)).timestamp() * 1000)
         base = {"POOCounty": "Valley", "PercentContained": 20, "ModifiedOnDateTime_dt": ms(1), "FireDiscoveryDateTime": ms(3)}
         return {"features": [
-            {"attributes": {**base, "IncidentName": "TEST FIRE", "IncidentTypeCategory": "WF", "IncidentSize": 120, "FireCause": "Natural", "POOProtectingUnit": "IDNCF"}, "geometry": {"x": -116.1, "y": 44.9}},
+            {"attributes": {**base, "IncidentName": "TEST FIRE", "IncidentTypeCategory": "WF", "IncidentSize": 120, "FireCause": "Natural", "POOProtectingUnit": "IDNCF", "ICS209ReportDateTime": ms(2)}, "geometry": {"x": -116.1, "y": 44.9}},
             {"attributes": {**base, "IncidentName": "BURN ONE", "IncidentTypeCategory": "RX", "IncidentSize": 30}, "geometry": {"x": -116.1, "y": 44.9}},
             {"attributes": {**base, "IncidentName": "OLD FIRE", "IncidentTypeCategory": "WF", "ModifiedOnDateTime_dt": ms(40)}, "geometry": {"x": -116.1, "y": 44.9}},
             {"attributes": {**base, "IncidentName": "MONTANA", "IncidentTypeCategory": "WF"}, "geometry": {"x": -112.0, "y": 47.0}}]}
@@ -82,6 +82,8 @@ assert air["southwest"]["air"]["points"][0]["aqi"]["value"] == 118 and air["uppe
 fire = parts["nifc"]["regions"]["southwest"]["fire"]
 assert [f["name"] for f in fire["wildfires"]] == ["Test Fire"] and [f["name"] for f in fire["prescribed"]] == ["Burn One"], fire
 assert "montana" not in json.dumps(parts["nifc"]).lower()
+_wf = fire["wildfires"][0]   # modified yesterday, last ICS-209 report 2 days ago: kept as reportAt (the clock, tested for stale in build_conditions selftest); burns have no report clock
+assert _wf["status"] == "fresh" and _wf["reportAt"] < _wf["modifiedAt"] and "reportAt" not in fire["prescribed"][0], _wf
 _tf = fire["wildfires"][0]
 assert _tf["cause"] == "Natural" and _tf["unit"] == "IDNCF" and _tf["lat"] == 44.9 and _tf["lon"] == -116.1, _tf   # cause, protecting unit and a map point come through
 conds = bc.build({"nws": {"source": "nws", "ok": True, "fetchedAt": now.isoformat(), "error": None, "forecast": {}, "alerts": {}}, **parts}, now)

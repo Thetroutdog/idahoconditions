@@ -1,0 +1,7 @@
+---
+// BreadcrumbList JSON-LD for the visible breadcrumb above it. crumbs: [[name, path], ...] from Home down; the last item is the current page.
+import { SITE } from '../lib/site.js';
+const { crumbs } = Astro.props;
+const ld = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: crumbs.map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: new URL(path, SITE.url).href })) };
+---
+<script is:inline type="application/ld+json" set:html={JSON.stringify(ld).replace(/</g, '\\u003c')}></script>

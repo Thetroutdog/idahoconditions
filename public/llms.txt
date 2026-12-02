@@ -1,0 +1,50 @@
+# Idaho Conditions
+
+> Live outdoor conditions for Idaho, organized by Idaho Fish and Game region and by activity: roads, weather alerts, snow, rivers, air quality and wildfire in one place. Data refreshes about every 30 minutes. Informational only, not safety guidance: it can be late or wrong, so check the official source before you go.
+
+Site: https://idahoconditions.com/
+Contact: contact@idahoconditions.com
+About: https://idahoconditions.com/about/
+
+## Statewide topics
+- [Road conditions](https://idahoconditions.com/roads/): highway closures, winter road conditions and mountain passes, by region
+- [Weather alerts](https://idahoconditions.com/weather/): active National Weather Service alerts, by region
+- [Air quality](https://idahoconditions.com/air/): current readings, smoke and the Idaho DEQ forecast, by region
+- [Fire activity](https://idahoconditions.com/fire/): wildfires and prescribed burns, by region
+- [What's new](https://idahoconditions.com/whats-new/): recent changes to the site
+
+## Regions (Idaho Fish and Game regions)
+- [Panhandle](https://idahoconditions.com/panhandle/)
+- [Clearwater](https://idahoconditions.com/clearwater/)
+- [Southwest](https://idahoconditions.com/southwest/)
+- [Magic Valley](https://idahoconditions.com/magic-valley/)
+- [Southeast](https://idahoconditions.com/southeast/)
+- [Upper Snake](https://idahoconditions.com/upper-snake/)
+- [Salmon](https://idahoconditions.com/salmon/)
+
+## Activities (statewide lists, each also available per region)
+- [Ski](https://idahoconditions.com/ski/)
+- [Nordic](https://idahoconditions.com/nordic/)
+- [Backcountry](https://idahoconditions.com/backcountry/)
+- [Snowmobile](https://idahoconditions.com/snowmobile/)
+- [Whitewater](https://idahoconditions.com/whitewater/)
+- [Fishing](https://idahoconditions.com/fishing/)
+- [Hike](https://idahoconditions.com/hike/)
+- [Mountain biking](https://idahoconditions.com/mtb/)
+- [Road biking](https://idahoconditions.com/road-biking/)
+- [Moto / BDR](https://idahoconditions.com/moto-bdr/)
+- [Hot springs](https://idahoconditions.com/hot-springs/)
+- [Climbing](https://idahoconditions.com/climbing/)
+- [Paddle](https://idahoconditions.com/paddle/)
+- [Golf](https://idahoconditions.com/golf/)
+
+## Data sources
+Idaho Conditions republishes public data and links to the original source on every page.
+- Idaho Transportation Department / Idaho 511: roads, closures and passes
+- National Weather Service: forecasts and alerts
+- USDA NRCS SNOTEL: snow depth
+- USGS (and NOAA for selected gauges): river flow
+- AirNow (Idaho DEQ forecasts): air quality
+- NIFC: wildfire and prescribed burn locations
+- City of Boise / Ridge to Rivers: Boise foothills trail conditions
+- Avalanche centers are linked, not summarized. Read the official forecast at https://avalanche.org/.

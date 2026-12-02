@@ -19,6 +19,15 @@ export function fmtTime(iso, tz) {
     timeZone: tz, weekday: 'short', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
   });
 }
+// ISO 8601 with the zone's UTC offset (e.g. 2026-12-02T08:09:00-07:00), for <time datetime>. '' when the input is missing or unparseable.
+export function isoWithOffset(iso, tz) {
+  const d = iso ? new Date(iso) : null;
+  if (!d || Number.isNaN(d.getTime())) return '';
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(d).map((x) => [x.type, x.value]));
+  const asUtc = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+  const off = Math.round((asUtc - Math.floor(d.getTime() / 1000) * 1000) / 60000), a = Math.abs(off);
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}${off < 0 ? '-' : '+'}${String(Math.floor(a / 60)).padStart(2, '0')}:${String(a % 60).padStart(2, '0')}`;
+}
 // Show a Reading: fresh value, or gray last-known with time when stale, or a dash when missing.
 export function show(r, tz, digits) {
   if (!r || r.status === 'missing' || r.value === null) return { text: '—', cls: 'missing', note: 'no data' };

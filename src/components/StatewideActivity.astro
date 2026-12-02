@@ -1,5 +1,6 @@
 ---
 import PageHero from './PageHero.astro';
+import CrumbLd from './CrumbLd.astro';
 import SpotTable from './SpotTable.astro';
 import { conditions, fmtTime } from '../lib/conditions.js';
 import { NOTES } from '../lib/site.js';
@@ -13,8 +14,9 @@ const noun = slug === 'ski' ? 'areas' : 'spots';
 ---
 <main>
   <div class="wrap">
+    <CrumbLd crumbs={[["Idaho", "/"], [act.name, `/${slug}/`]]} />
     <nav class="crumb" aria-label="Breadcrumb"><a href="/">Idaho</a><span aria-hidden="true"> / </span><strong style="color:var(--ink);font-weight:600">{act.name}</strong></nav>
-    <PageHero title={`Idaho ${activityTitle(slug)}.`} lede={`All ${all.length} ${noun} in the catalog, grouped by region. Filter with the chips, or open a region for its own table.`} updated={updated} meta={[`Statewide · ${seasonTag(slug, all)}`]} />
+    <PageHero title={`Idaho ${activityTitle(slug)}.`} lede={`All ${all.length} ${noun} in the catalog, grouped by region. Filter with the chips, or open a region for its own table.`} updated={updated} updatedAt={conditions.generatedAt} tz="America/Boise" meta={[`Statewide · ${seasonTag(slug, all)}`]} />
     <div class="chips-row">
       <div class="chips" role="group" aria-label="Filter by region" data-region-chips>
         <a class="chip-btn is-on" href={`/${slug}/`} data-region-chip="" data-keep-scroll data-astro-prefetch aria-current="page">All<span class="cnt">{all.length}</span></a>
@@ -26,7 +28,7 @@ const noun = slug === 'ski' ? 'areas' : 'spots';
     <div data-statewide>
       {groups.map((g) => (
         <section class="region-group" data-region={g.region.id}>
-          <div class="group-h">{g.region.name} <a href={`/${g.region.id}/${slug}/`}>View in {g.region.name} →</a></div>
+          <h2 class="group-h">{g.region.name} <a href={`/${g.region.id}/${slug}/`}>View in {g.region.name} →</a></h2>
           <SpotTable rows={g.rows} variant="statewide" label={act.name === 'Ski' ? 'Area' : 'Spot'} hideStatus={['golf', 'ski', 'nordic', 'backcountry'].includes(slug)} />
         </section>
       ))}

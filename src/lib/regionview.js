@@ -100,8 +100,9 @@ export function fireFacts(f, tz = 'America/Boise') {
   if (unit) out.push(unit.name);
   if (f.discoveredAt) out.push(`discovered ${day(f.discoveredAt)}`);
   if (f.oldRecord) out.push(`possibly an old record: no containment figure ${Math.round(age(f.discoveredAt) / 30)} months after discovery, so it may no longer be active. Check with the forest`);
+  else if (f.status === 'stale') out.push(`no new situation report since ${day(f.reportAt || f.modifiedAt)}, so it may no longer be active. Check with the forest`);
   else if (f.containmentPct == null) out.push('no containment reported');
-  if (f.modifiedAt) out.push(`updated ${day(f.modifiedAt)}`);
+  if ((f.reportAt || f.modifiedAt) && !(f.status === 'stale' && !f.oldRecord)) out.push(`updated ${day(f.reportAt || f.modifiedAt)}`);  // wildfires: the last situation report (ICS-209) when there is one
   return out.join(' · ');
 }
 // Links for one fire: the managing forest's fire page (by protecting-unit code) and a map pin.
@@ -133,7 +134,9 @@ export function snowStations(r) {
 }
 
 // One named fire: "Swamp fire, 45 acres" plus containment when NIFC gives it.
-export const fireLine = (f) => `${f.name} fire${f.oldRecord ? ' (possibly an old record)' : ''}${f.acres != null ? `, ${Math.round(f.acres).toLocaleString('en-US')} acres` : ''}${f.containmentPct != null ? `, ${f.containmentPct}% contained` : ''}`;
+// A wildfire is shown but flagged when it may no longer be active: an unclosed old record, or no situation report for over 7 days (stale; hidden after 14). Neither colors a region.
+export const fireOutdated = (f) => !!(f.oldRecord || f.status === 'stale');
+export const fireLine = (f) => `${f.name} fire${f.oldRecord ? ' (possibly an old record)' : f.status === 'stale' ? ' (possibly outdated)' : ''}${f.acres != null ? `, ${Math.round(f.acres).toLocaleString('en-US')} acres` : ''}${f.containmentPct != null ? `, ${f.containmentPct}% contained` : ''}`;
 
 export function statusStrip(id) {
   const r = conditions.regions[id];
@@ -170,7 +173,7 @@ export function statusStrip(id) {
   const aqAll = aqFull.slice(0, 2); // region cards show the two worst places; the statewide /air/ page lists them all
   const aqLine = (p) => `${p.name} AQI ${p.aqi.value}${p.category ? ` ${p.category}` : ''}`;
   const aqNew = aqFull.map((p) => p.aqi.observedAt).filter(Boolean).sort().at(-1);
-  const fireList = r.fire.wildfires.filter((f) => f.status !== 'stale').sort((a, b) => (b.acres ?? 0) - (a.acres ?? 0));
+  const fireList = [...r.fire.wildfires].sort((a, b) => (b.acres ?? 0) - (a.acres ?? 0));
   const fires = fireList.length;
   const burns = r.fire.prescribed.filter((f) => f.status !== 'stale').length;
   const fire = {

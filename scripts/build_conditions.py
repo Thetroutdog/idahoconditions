@@ -125,12 +125,12 @@ def is_old_record(f, now):
 
 
 def apply_fire_freshness(region, now):
-    """NIFC's own status is set when it is fetched. If the fetch stops, old fires must not keep a region amber, so re-check modifiedAt here."""
+    """NIFC's own status is set when it is fetched. If the fetch stops, old fires must not keep a region amber, so re-check the clock here: reportAt (last ICS-209) for wildfires when present, else modifiedAt."""
     for kind, (stale_d, hide_d) in FIRE_CUT_DAYS.items():
         keep = []
         for f in region.get("fire", {}).get(kind, []):
             try:
-                age = (now - dt.datetime.fromisoformat(f["modifiedAt"])).days
+                age = (now - dt.datetime.fromisoformat((f.get("reportAt") if kind == "wildfires" else None) or f["modifiedAt"])).days
             except Exception:
                 keep.append(f)
                 continue
@@ -504,6 +504,17 @@ def selftest():
     pf = {"source": "nifc", "ok": True, "fetchedAt": fresh, "error": None, "regions": {"salmon": {"fire": {"wildfires": [old_fire("2026-11-01T20:00:00+00:00"), old_fire("2026-10-20T00:00:00+00:00")], "prescribed": []}}}}
     cf = build({"nws": nws_ok, "nifc": pf}, now)
     assert [f["status"] for f in cf["regions"]["salmon"]["fire"]["wildfires"]] == ["stale"], cf["regions"]["salmon"]["fire"]
+    # wildfire clock is the last ICS-209 report: modified today but reported 12 days ago is stale and does not color the region; no ICS-209 falls back to modified; a modified-only bump never resets it
+    wf = lambda **k: {"name": "M", "acres": 5832, "containmentPct": 90, "modifiedAt": "2026-12-02T18:37:21+00:00", "status": "fresh", **k}
+    nowd = dt.datetime(2026, 12, 2, 19, 0, tzinfo=dt.timezone.utc)
+    pfm = lambda *fs, rx=(): {"source": "nifc", "ok": True, "fetchedAt": nowd.isoformat(), "error": None, "regions": {"clearwater": {"fire": {"wildfires": list(fs), "prescribed": list(rx)}}}}
+    cm = build({"nws": nws_ok, "nifc": pfm(wf(reportAt="2026-11-20T21:02:00+00:00"))}, nowd)["regions"]["clearwater"]
+    assert cm["fire"]["wildfires"][0]["status"] == "stale" and not any(x["kind"] == "wildfire" for x in cm["levelReasons"]), cm["fire"]
+    cn = build({"nws": nws_ok, "nifc": pfm(wf())}, nowd)["regions"]["clearwater"]
+    assert cn["fire"]["wildfires"][0]["status"] == "fresh" and any(x["kind"] == "wildfire" for x in cn["levelReasons"]), "no ICS-209: stays fresh on the modified date"
+    assert not build({"nws": nws_ok, "nifc": pfm(wf(reportAt="2026-11-10T21:02:00+00:00"))}, nowd)["regions"]["clearwater"]["fire"]["wildfires"], "14+ days since the report is hidden"
+    rxf = {"name": "R", "acres": 3, "containmentPct": None, "modifiedAt": "2026-12-01T18:00:00+00:00", "reportAt": "2026-10-01T00:00:00+00:00", "status": "fresh"}
+    assert build({"nws": nws_ok, "nifc": pfm(rx=[rxf])}, nowd)["regions"]["clearwater"]["fire"]["prescribed"][0]["status"] == "fresh", "prescribed burns keep the modified date"
     # an unclosed old record (found 60+ days ago, no containment figure) is tagged and never colors the region; a contained or recent fire is not tagged
     rec = lambda disc, pct: {"name": "Y", "acres": 45, "containmentPct": pct, "discoveredAt": disc, "modifiedAt": "2026-11-25T20:00:00+00:00", "status": "fresh"}
     pf2 = {"source": "nifc", "ok": True, "fetchedAt": fresh, "error": None, "regions": {"salmon": {"fire": {"wildfires": [rec("2026-08-28T01:00:00+00:00", None), rec("2026-11-20T01:00:00+00:00", None), rec("2026-08-28T01:00:00+00:00", 90)], "prescribed": []}}}}

@@ -2059,7 +2059,7 @@ details.data-detail > summary { cursor: pointer; font-weight: 650; font-size: 14
 .alerts-sec { display: grid; gap: 10px; scroll-margin-top: 90px; }
 .alerts-sec .list-meta { margin: 0 0 2px; }
 .alert-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow-soft); }
-.alert-card h3 { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 6px; font-size: 15px; color: var(--pine-deep); }
+.alert-card h2, .alert-card h3 { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 6px; font-size: 15px; color: var(--pine-deep); }
 .alert-card h4 { margin: 10px 0 4px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .alert-card ul { margin: 6px 0; padding-left: 18px; font-size: 14px; display: grid; gap: 6px; }
 .alert-card p { margin: 6px 0; font-size: 14px; }

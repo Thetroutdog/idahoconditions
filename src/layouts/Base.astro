@@ -24,6 +24,12 @@ const FOOTER_SOURCES = [
 const srcLabel = (k, name, tag) => { const parts = [tag, delayed(k) ? 'delayed' : ''].filter(Boolean).join(', '); return parts ? `${name} (${parts})` : name; };
 // Every page has a bar: region pages pass their own, everything else shows the statewide bar (worst region wins).
 const bar = regionBar ?? statewideBar();
+// Site-wide structured data: WebSite and Organization (no SearchAction: the site has no search box). Only profiles that exist are listed.
+const siteLd = { '@context': 'https://schema.org', '@graph': [
+  { '@type': 'WebSite', '@id': `${SITE.url}/#website`, name: SITE.name, url: `${SITE.url}/`, publisher: { '@id': `${SITE.url}/#organization` } },
+  { '@type': 'Organization', '@id': `${SITE.url}/#organization`, name: SITE.name, url: `${SITE.url}/`, email: SITE.contactEmail, sameAs: [SITE.x, SITE.instagram, SITE.facebook] },
+] };
+const siteLdJson = JSON.stringify(siteLd).replace(/</g, '\\u003c');
 ---
 <!doctype html>
 <html lang="en">
@@ -43,6 +49,7 @@ const bar = regionBar ?? statewideBar();
     <meta property="og:image:alt" content="Idaho Conditions: rivers, roads, snow, smoke and fire for Idaho" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://idahoconditions.com/og-image.jpg" />
+    <script is:inline type="application/ld+json" set:html={siteLdJson}></script>
     <meta name="ic-generated" content={conditions.generatedAt} />
     <meta name="ic-sample" content={conditions.meta?.sample ? '1' : '0'} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />

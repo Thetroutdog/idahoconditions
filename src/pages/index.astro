@@ -8,16 +8,17 @@ import map from '../data/idaho-map.json';
 import { stateRivers } from '../lib/mappins.js';
 import UnplacedItems from '../components/UnplacedItems.astro';
 import AqiValue from '../components/AqiValue.astro';
+import Time from '../components/Time.astro';
 import { SITE, NOTES, feedbackMailto } from '../lib/site.js';
 const rivers = stateRivers();
 const regs = conditions.regions;
 const updated = fmtTime(conditions.generatedAt, 'America/Boise');
 const sw = statewide();
 const alertGroups = groupAlerts(sw.alerts); // same event name = one line with a count
-const activeFires = sw.fires.filter((f) => !f.oldRecord);  // an unclosed old record (see build_conditions is_old_record) is listed but never raises the chip
+const activeFires = sw.fires.filter((f) => !f.oldRecord && f.status !== 'stale');  // an unclosed old record (see build_conditions is_old_record) is listed but never raises the chip
 const bigFire = activeFires.some((f) => (f.acres ?? 1000) >= 100);  // under 100 acres reads as a quiet chip, not an amber alarm
 ---
-<Base title="Idaho Conditions — roads, snow, rivers, and air, by region">
+<Base title="Idaho Conditions — roads, snow, rivers, and air, by region" description="Live Idaho conditions in one place: roads, weather alerts, snow, rivers, air quality and wildfire, by Fish and Game region and by activity.">
   <main>
     <section class="hero">
       <div class="wrap">
@@ -25,7 +26,7 @@ const bigFire = activeFires.some((f) => (f.acres ?? 1000) >= 100);  // under 100
           <div class="hero-text">
             <h1>Idaho, right now.</h1>
             <p class="lede">Roads, snow, rivers, air, and fire — pulled together by region and by activity, so you can decide if the trip is on. Just conditions.</p>
-            <div class="meta-line"><span class="dot-live">Updated {updated}</span><span>Updates about every 30 minutes. Reload for the latest.</span></div>
+            <div class="meta-line"><span class="dot-live">Updated <Time iso={conditions.generatedAt} tz="America/Boise" /></span><span>Updates about every 30 minutes. Reload for the latest.</span></div>
           </div>
           <nav class="jump-btns" aria-label="Jump to">
             <a class="jump-btn" href="#regions">Find your region <span aria-hidden="true">↓</span></a>
@@ -46,7 +47,7 @@ const bigFire = activeFires.some((f) => (f.acres ?? 1000) >= 100);  // under 100
             {sw.nws.fresh && <UnplacedItems items={sw.unplaced.weather} />}
             {sw.nws.fresh && alertGroups.length > 5 && <details class="state-more" data-alert-more><summary>Show {alertGroups.length - 5} more</summary><ul class="alert-items">{alertGroups.slice(5).map((g) => <li data-alert-item data-ends={g.endsLast ?? undefined}><a href={g.items[0].href} target="_blank" rel="noopener noreferrer">{g.event}</a>{g.count > 1 && <span class="quiet"> ×{g.count}</span>}<small>{g.areas}</small></li>)}</ul></details>}
             <p class="state-more"><a href="/weather/">See all weather alerts →</a></p>
-            <div class="src">National Weather Service{sw.nws.at ? ` · ${fmtTime(sw.nws.at, 'America/Boise')}` : ''}</div>
+            <div class="src">National Weather Service{sw.nws.at && <> · <Time iso={sw.nws.at} tz="America/Boise" /></>}</div>
           </article>
           <article class="state-card">
             <h3>Roads &amp; passes <span class={`chip ${!sw.roads.live ? 'gray' : sw.roads.closures.length ? 'red' : sw.roads.winterRoads ? 'amber' : 'green'}`}>{!sw.roads.live ? 'Not connected' : sw.roads.closures.length ? `${sw.roads.closures.length} closed` : sw.roads.winterRoads ? 'Winter conditions' : 'No closures'}</span></h3>
@@ -61,7 +62,7 @@ const bigFire = activeFires.some((f) => (f.acres ?? 1000) >= 100);  // under 100
             <p class="state-more"><a href={IDAHO511} target="_blank" rel="noopener noreferrer">Open Idaho 511</a> for the live map, cameras and pass reports.</p>
             <p class="state-more">{NOTES.roads}</p>
             <p class="state-more"><a href="/roads/">See all road conditions →</a></p>
-            <div class="src">Idaho 511{sw.times.roads ? ` · ${fmtTime(sw.times.roads, 'America/Boise')}` : ''}{sw.roads.stale ? ' · out of date' : ''}</div>
+            <div class="src">Idaho 511{sw.times.roads && <> · <Time iso={sw.times.roads} tz="America/Boise" /></>}{sw.roads.stale ? ' · out of date' : ''}</div>
           </article>
           <article class="state-card">
             <h3>{sw.snowSeason ? 'Air & fire' : 'Air quality & smoke'} {sw.aqs.length ? <span class={`chip ${sw.aqs[0].v > 100 ? 'amber' : 'green'}`}>{sw.aqs[0].v > 100 ? 'Unhealthy pockets' : 'No unhealthy air'}</span> : <span class="chip gray">No readings</span>}</h3>
@@ -73,7 +74,7 @@ const bigFire = activeFires.some((f) => (f.acres ?? 1000) >= 100);  // under 100
               <UnplacedItems items={sw.unplaced.fire} />
             </>)}
             <p class="state-more"><a href="/air/">See all air quality readings →</a></p>
-            <div class="src">AirNow (preliminary){sw.times.air ? ` · ${fmtTime(sw.times.air, 'America/Boise')}` : ''}{sw.snowSeason ? ` · NIFC${sw.times.fire ? ` · ${fmtTime(sw.times.fire, 'America/Boise')}` : ''}` : ''}</div>
+            <div class="src">AirNow (preliminary){sw.times.air && <> · <Time iso={sw.times.air} tz="America/Boise" /></>}{sw.snowSeason && <> · NIFC{sw.times.fire && <> · <Time iso={sw.times.fire} tz="America/Boise" /></>}</>}</div>
           </article>
           {sw.snowSeason ? (
           <article class="state-card">
@@ -84,7 +85,7 @@ const bigFire = activeFires.some((f) => (f.acres ?? 1000) >= 100);  // under 100
             <p class="state-more">A depth change includes settling, so it is not a snowfall total.{sw.snowView.provisional ? ' Hourly readings are provisional.' : ''}</p>
             <p class="state-more">{NOTES.avalanche} <a href="https://avalanche.org/" target="_blank" rel="noopener noreferrer">avalanche.org</a></p>
             <p class="state-more"><a href="/ski/">Ski area conditions →</a></p>
-            <div class="src">NRCS SNOTEL{sw.snowView.at ? ` · ${fmtTime(sw.snowView.at, 'America/Boise')}` : ''}</div>
+            <div class="src">NRCS SNOTEL{sw.snowView.at && <> · <Time iso={sw.snowView.at} tz="America/Boise" /></>}</div>
           </article>
           ) : (
           <article class="state-card">
@@ -95,7 +96,7 @@ const bigFire = activeFires.some((f) => (f.acres ?? 1000) >= 100);  // under 100
             <UnplacedItems items={sw.unplaced.fire} />
             <p class="state-more">{NOTES.fire}</p>
             <p class="state-more"><a href="/fire/">See all fire activity →</a></p>
-            <div class="src">NIFC{sw.times.fire ? ` · ${fmtTime(sw.times.fire, 'America/Boise')}` : ''}</div>
+            <div class="src">NIFC{sw.times.fire && <> · <Time iso={sw.times.fire} tz="America/Boise" /></>}</div>
           </article>
           )}
         </div>

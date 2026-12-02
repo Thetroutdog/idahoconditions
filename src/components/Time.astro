@@ -1,0 +1,7 @@
+---
+// A visible timestamp wrapped in <time datetime>, with the same text fmtTime gives. No timestamp in the data: plain text, no <time> element.
+import { fmtTime, isoWithOffset } from '../lib/conditions.js';
+const { iso, tz } = Astro.props;
+const dtm = isoWithOffset(iso, tz);
+---
+{dtm ? <time datetime={dtm}>{fmtTime(iso, tz)}</time> : fmtTime(iso, tz)}

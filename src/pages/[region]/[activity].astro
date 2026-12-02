@@ -1,6 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import PageHero from '../../components/PageHero.astro';
+import CrumbLd from '../../components/CrumbLd.astro';
 import SpotTable from '../../components/SpotTable.astro';
 import ActivityChips from '../../components/ActivityChips.astro';
 import LocalSection from '../../components/LocalSection.astro';
@@ -25,9 +26,10 @@ const noun = activity === 'ski' ? 'areas' : 'spots';
 <Base regionBar={regionBar(region)} title={`${reg.name} ${activityTitle(activity)} — Idaho Conditions`} description={`${reg.name} Region ${activityTitle(activity)}: ${list.length} ${noun} with season status, live readings where connected, and links to the official sources.`}>
   <main>
     <div class="wrap">
+      <CrumbLd crumbs={[["Idaho", "/"], [reg.name, `/${region}/`], [act.name, `/${region}/${activity}/`]]} />
       <nav class="crumb" aria-label="Breadcrumb"><a href="/">Idaho</a><span aria-hidden="true"> / </span><a href={`/${region}/`}>{reg.name}</a><span aria-hidden="true"> / </span><strong style="color:var(--ink);font-weight:600">{act.name}</strong></nav>
       <div>
-        <PageHero title={`${reg.name} ${activityTitle(activity)}.`} lede={`${list.length} ${noun} in the ${reg.name} Region catalog. Use the chips to switch activities without leaving the region.`} updated={fmtTime(conditions.generatedAt, tz)} meta={[`${reg.name} Region · ${seasonTag(activity, list)}`]} />
+        <PageHero title={`${reg.name} ${activityTitle(activity)}.`} lede={`${list.length} ${noun} in the ${reg.name} Region catalog. Use the chips to switch activities without leaving the region.`} updated={fmtTime(conditions.generatedAt, tz)} updatedAt={conditions.generatedAt} tz={tz} meta={[`${reg.name} Region · ${seasonTag(activity, list)}`]} />
         
       </div>
       <ActivityChips region={region} current={activity} />

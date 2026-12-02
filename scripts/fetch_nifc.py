@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Wildfires and prescribed burns in Idaho (NIFC WFIGS current incident locations) -> data/parts/nifc.json.
 Queries an Idaho-sized box, then keeps incidents whose location falls inside an IDFG region polygon. No key needed.
-Wildfires (WF) and prescribed burns (RX) are separate lists. Old records get status 'stale' (WF 7 days, RX 14 days) and drop off later (WF 14, RX 30)."""
+Wildfires (WF) and prescribed burns (RX) are separate lists. Wildfire freshness runs on the last ICS-209 situation report time (`reportAt`), not NIFC's modified date, which an automated inspector keeps touching; a fire with no ICS-209 falls back to the modified date. Prescribed burns keep the modified date. Old records get status 'stale' (WF 7 days, RX 14 days) and drop off later (WF 14, RX 30)."""
 import datetime as dt
 from ic_common import *
 
@@ -31,7 +31,9 @@ def fetch():
         mod = ms(a.get("ModifiedOnDateTime_dt") or a.get("ModifiedOnDateTime"))
         if not rid or not mod or a.get("FireOutDateTime"):
             continue
-        age = (now - mod).days
+        report = (ms(a.get("ICS209ReportDateTime")) or ms(a.get("ICS209ReportForTimePeriodTo"))) if kind == "WF" else None
+        clock = report or mod   # the operational clock: last situation report for wildfires when there is one, else the modified date
+        age = (now - clock).days
         stale_d, hide_d = CUT[kind]
         pct = a.get("PercentContained")
         if age > hide_d or (pct is not None and pct >= 100):
@@ -39,7 +41,7 @@ def fetch():
         item = {"name": (a.get("IncidentName") or "").title(), "acres": a.get("IncidentSize"), "containmentPct": pct,
                 "county": a.get("POOCounty"), "cause": a.get("FireCause"), "unit": a.get("POOProtectingUnit") or a.get("POOJurisdictionalUnit"),
                 "lat": round(g["y"], 4), "lon": round(g["x"], 4), "discoveredAt": (ms(a.get("FireDiscoveryDateTime")) or now).isoformat(timespec="seconds"),
-                "modifiedAt": mod.isoformat(timespec="seconds"), "status": "stale" if age > stale_d else "fresh"}
+                "modifiedAt": mod.isoformat(timespec="seconds"), **({"reportAt": report.isoformat(timespec="seconds")} if report else {}), "status": "stale" if age > stale_d else "fresh"}
         out.setdefault(rid, {"fire": {"wildfires": [], "prescribed": []}})["fire"]["wildfires" if kind == "WF" else "prescribed"].append(item)
     return out
 

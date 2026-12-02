@@ -2,6 +2,7 @@
 // One statewide topic page (weather alerts, roads, air quality or fire): every region's items in one place, each linking to its region page.
 // Same data the region pages and the landing cards use; nothing new is fetched.
 import PageHero from './PageHero.astro';
+import CrumbLd from './CrumbLd.astro';
 import AqiValue from './AqiValue.astro';
 import UnplacedItems from './UnplacedItems.astro';
 import AirForecast from './AirForecast.astro';
@@ -44,10 +45,10 @@ const blocks = regionIds.map((id) => {
   } else if (topic === 'air') {
     b.items = r.air.points.filter((p) => p.aqi?.status === 'fresh' && p.aqi.value !== null).sort((x, y) => y.aqi.value - x.aqi.value).map((p) => ({ head: p.name, aqi: p.aqi.value, tail: `${p.category ? ` ${p.category}` : ''}${airDetail(p) ? ` · ${airDetail(p)}` : ''}` }));
   } else {
-    const fires = r.fire.wildfires.filter((f) => f.status !== 'stale').sort((x, y) => (y.acres ?? 0) - (x.acres ?? 0));
+    const fires = [...r.fire.wildfires].sort((x, y) => (y.acres ?? 0) - (x.acres ?? 0));
     const burns = r.fire.prescribed.filter((f) => f.status !== 'stale');
     b.items = [
-      ...fires.map((f) => ({ head: f.name, tag: f.oldRecord ? 'Possibly outdated' : 'Wildfire', tagCls: f.oldRecord ? 'tag-quiet' : '', tail: `${f.county ? `, ${f.county} County` : ''}: ${f.acres ?? '?'} acres${f.containmentPct != null ? `, ${f.containmentPct}% contained` : ''}`, gist: fireFacts(f, r.tz), links: fireLinksFor(f, forestFireLinks(id)) })),
+      ...fires.map((f) => ({ head: f.name, tag: f.oldRecord || f.status === 'stale' ? 'Possibly outdated' : 'Wildfire', tagCls: f.oldRecord || f.status === 'stale' ? 'tag-quiet' : '', tail: `${f.county ? `, ${f.county} County` : ''}: ${f.acres ?? '?'} acres${f.containmentPct != null ? `, ${f.containmentPct}% contained` : ''}`, gist: fireFacts(f, r.tz), links: fireLinksFor(f, forestFireLinks(id)) })),
       ...burns.map((f) => ({ head: f.name, tag: 'Prescribed burn', tagCls: 'tag-quiet', tail: `${f.county ? `, ${f.county} County` : ''}: ${f.acres ?? '?'} acres` })),
     ];
   }
@@ -59,8 +60,9 @@ const empty = { weather: 'No active National Weather Service alerts in any regio
 ---
 <main>
   <div class="wrap">
+    <CrumbLd crumbs={[["Idaho", "/"], [m.crumb, `/${topic}/`]]} />
     <nav class="crumb" aria-label="Breadcrumb"><a href="/">Idaho</a><span aria-hidden="true"> / </span><strong style="color:var(--ink);font-weight:600">{m.crumb}</strong></nav>
-    <PageHero title={`Idaho ${m.name.toLowerCase()}.`} lede={m.lede} updated={updated} meta={[topic === 'weather' && total ? `${sw.alerts.length} active alert${sw.alerts.length === 1 ? '' : 's'}, listed under each region they cover` : total ? `${total} item${total === 1 ? '' : 's'} statewide` : forecastRegions ? 'Forecasts only' : 'Nothing reported']} />
+    <PageHero title={`Idaho ${m.name.toLowerCase()}.`} lede={m.lede} updated={updated} updatedAt={conditions.generatedAt} tz="America/Boise" meta={[topic === 'weather' && total ? `${sw.alerts.length} active alert${sw.alerts.length === 1 ? '' : 's'}, listed under each region they cover` : total ? `${total} item${total === 1 ? '' : 's'} statewide` : forecastRegions ? 'Forecasts only' : 'Nothing reported']} />
     <p class="legal-line">{NOTES.general} <a href="/terms/">Terms</a></p>
     {total === 0 && forecastRegions === 0 && <div class="all-clear" style="margin-top:12px"><strong>{empty}</strong></div>}
     <UnplacedItems items={sw.unplaced[topic]} />
@@ -69,7 +71,7 @@ const empty = { weather: 'No active National Weather Service alerts in any regio
     <section class="alerts-sec" style="margin-top:14px" aria-label={`${m.name} by region`}>
       {blocks.map((b) => (
         <article class="alert-card" id={`${topic}-${b.id}`} {...(topic === 'weather' ? { 'data-alert-group': '', 'data-empty-text': 'None reported.', 'data-empty-class': 'quiet' } : {})}>
-          <h3><a href={`/${b.id}/`}>{b.name} Region</a></h3>
+          <h2><a href={`/${b.id}/`}>{b.name} Region</a></h2>
           {b.note && <p class="quiet">{b.note}</p>}
           {b.items.length > 0 ? (
             topic === 'weather' ? <><ul data-alert-list>{b.groups.slice(0, 5).map((g) => <AlertGroupLine g={g} tz={conditions.regions[b.id].tz} tagPart />)}</ul>

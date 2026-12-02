@@ -1,11 +1,12 @@
 ---
-const { title, lede, meta = [], updated } = Astro.props;
+import Time from './Time.astro';
+const { title, lede, meta = [], updated, updatedAt, tz } = Astro.props;  // updatedAt: ISO time behind the `updated` text (wrapped in <time>); without it the stamp stays plain text
 ---
 <header class="page-hero">
   <h1>{title}</h1>
   <p class="lede">{lede}</p>
   <div class="meta-line">
-    {updated && <span class="dot-live">Updated {updated}</span>}
+    {updated && <span class="dot-live">Updated {updatedAt ? <Time iso={updatedAt} tz={tz} /> : updated}</span>}
     {meta.map((m) => <span>{m}</span>)}
   </div>
 </header>

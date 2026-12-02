@@ -1,5 +1,6 @@
 ---
 import PageHero from './PageHero.astro';
+import CrumbLd from './CrumbLd.astro';
 import RegionData from './RegionData.astro';
 import ActivityChips from './ActivityChips.astro';
 import Forecast7 from './Forecast7.astro';
@@ -27,9 +28,10 @@ const sun = sunTimes(reg.name, tz);
 ---
 <main>
   <div class="wrap">
+    <CrumbLd crumbs={[["Idaho", "/"], [`${reg.name} Region`, `/${id}/`]]} />
     <nav class="crumb" aria-label="Breadcrumb"><a href="/">Idaho</a><span aria-hidden="true"> / </span><strong style="color:var(--ink);font-weight:600">{reg.name} Region</strong></nav>
     <div class="toolbar">
-      <PageHero title={`${reg.name} Region.`} lede="Pick an activity below for spots, sources and outbound links." updated={updated} meta={[`${tiles.length} activities · ${total} spots`]} />
+      <PageHero title={`${reg.name} Region.`} lede="Pick an activity below for spots, sources and outbound links." updated={updated} updatedAt={conditions.generatedAt} tz={tz} meta={[`${tiles.length} activities · ${total} spots`]} />
       <div class="jump-col">
         <nav class="jump-btns" aria-label="Jump to">
           <a class="jump-btn" href="#activities">Activities <span aria-hidden="true">↓</span></a>

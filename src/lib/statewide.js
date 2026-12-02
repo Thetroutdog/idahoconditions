@@ -19,7 +19,7 @@ export function statewide() {
   const aqs = regs.flatMap((r) => r.air.points.filter((p) => p.aqi?.status === 'fresh' && p.aqi.value !== null).map((p) => ({ name: p.name, v: p.aqi.value, cat: p.category, detail: airDetail(p), at: p.aqi.observedAt }))).sort((a, b) => b.v - a.v);
   const newest = (xs) => xs.filter(Boolean).sort().at(-1) ?? null;
   const times = { air: newest(aqs.map((a) => a.at)), fire: conditions.sources?.nifc?.fetchedAt ?? null, roads: newest(regs.map((r) => r.roads?.asOf)) };
-  const fires = regs.flatMap((r) => r.fire.wildfires.filter((f) => f.status !== 'stale')).sort((a, b) => (b.acres ?? 0) - (a.acres ?? 0));
+  const fires = regs.flatMap((r) => r.fire.wildfires).sort((a, b) => (b.acres ?? 0) - (a.acres ?? 0));
   const snow = regs.flatMap((r) => snowStations(r).filter((s) => s.depth?.status === 'fresh' && s.depth.value !== null).map((s) => ({ name: s.name, d: s.depth.value }))).sort((a, b) => b.d - a.d);
   // Snow card: stations that gained at least 1 in over the last 24 h (recent hourly data, no sensor jump), biggest first; plus the deepest station.
   const snowSt = regionIds.flatMap((id) => snowStations(conditions.regions[id]).filter(snowFresh).map((s) => ({ name: s.name, regionId: id, regionName: conditions.regions[id].name, depth: s.depth.value, gain: snowGain(s), at: s.depth.observedAt, provisional: !!s.depth.provisional })));

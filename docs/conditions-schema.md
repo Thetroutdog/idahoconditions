@@ -47,7 +47,7 @@ Region ids: `panhandle`, `clearwater`, `southwest`, `magic-valley`, `southeast`,
   // typicalDepth is the station's median snow depth for today's calendar date over its period of record (data/snotel_typical_depth.json); it is not an official normal. null when unknown.,
   "rivers": [{"id": "USGS-13246000", "name": "NF Payette near Banks", "use": ["paddling"], "flow": Reading, "stage": Reading, "trend": "rising|falling|steady"}],
   "air": {"points": [{"id": "boise", "name": "Boise", "aqi": Reading, "category": "Good", "pollutant": "PM2.5", "provisional": true}], "note": null},
-  "fire": {"wildfires": [{"name": "...", "acres": 120, "containmentPct": 40, "oldRecord": false, "cause": "Natural", "unit": "IDNCF", "lat": 46.4035, "lon": -114.6509, "discoveredAt": "...", "modifiedAt": "..."}], "prescribed": [{"name": "...", "acres": 30, "modifiedAt": "..."}]},
+  "fire": {"wildfires": [{"name": "...", "acres": 120, "containmentPct": 40, "oldRecord": false, "cause": "Natural", "unit": "IDNCF", "lat": 46.4035, "lon": -114.6509, "discoveredAt": "...", "modifiedAt": "...", "reportAt": "... (last ICS-209 report; wildfires only, absent when none; the freshness clock)"}], "prescribed": [{"name": "...", "acres": 30, "modifiedAt": "..."}]},
   "ski": [{"name": "Brundage", "status": "unknown", "source": "manual", "note": "resort status needs permission or manual entry"}]
 }
 ```

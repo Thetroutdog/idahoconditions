@@ -1,6 +1,7 @@
 ---
 // Full alerts and conditions for one region: NWS alerts, roads (Idaho 511), air quality, wildfires, prescribed burns.
 // Every source gets a card so an empty one reads "none reported" instead of vanishing.
+import Time from './Time.astro';
 import { conditions, fmtTime } from '../lib/conditions.js';
 import AlertGroupLine from './AlertGroupLine.astro';
 import { groupAlerts, airDetail, alertHref, alertGist, alertLink, roadInfo, IDAHO511, BAR_LABEL, shortReason, fireLinks, forestFireLinks, fireFacts, fireLinksFor } from '../lib/regionview.js';
@@ -13,7 +14,7 @@ const nwsAt = conditions.sources?.nws?.fetchedAt;
 const road = roadInfo(r);
 const aqs = r.air.points.filter((p) => p.aqi?.status === 'fresh' && p.aqi.value !== null).sort((a, b) => b.aqi.value - a.aqi.value);
 const badAir = aqs.filter((p) => p.aqi.value >= 101);
-const fires = r.fire.wildfires.filter((f) => f.status !== 'stale');
+const fires = r.fire.wildfires;
 const burns = r.fire.prescribed.filter((f) => f.status !== 'stale');
 const alerts = nwsFresh ? r.alerts : [];
 const noAlerts = nwsFresh && !alerts.length && road.live && !road.hwy.length && !badAir.length && !fires.length;
@@ -48,7 +49,7 @@ const shownHwy = road.hwy.slice(0, 6), moreHwy = road.hwy.slice(6);
         {moreAlerts.length > 0 && <details data-alert-list><summary>Show {moreAlerts.length} more</summary><ul>{moreAlerts.map((g) => <AlertGroupLine g={g} tz={tz} tagPart />)}</ul></details>}
       </>)
       : <p class="quiet">No NWS alerts for this region.</p>}
-    <div class="src src-row"><span>National Weather Service{nwsAt ? ` · ${fmtTime(nwsAt, tz)}` : ''}</span><a href="/weather/">See statewide weather alerts page</a></div>
+    <div class="src src-row"><span>National Weather Service{nwsAt && <> · <Time iso={nwsAt} tz={tz} /></>}</span><a href="/weather/">See statewide weather alerts page</a></div>
   </article>
 
   <article class="alert-card" id="roads">
@@ -69,7 +70,7 @@ const shownHwy = road.hwy.slice(0, 6), moreHwy = road.hwy.slice(6);
     </>)}
     {road.local > 0 && <p class="quiet">{road.local} local-road closures and work zones are listed on Idaho 511.</p>}
     <p><a href={IDAHO511} target="_blank" rel="noopener noreferrer">Open Idaho 511 for the live map and cameras</a></p>
-    <div class="src">Idaho 511{road.asOf ? ` · ${fmtTime(road.asOf, tz)}` : ''}{road.stale ? ' · out of date' : ''}</div>
+    <div class="src">Idaho 511{road.asOf && <> · <Time iso={road.asOf} tz={tz} /></>}{road.stale ? ' · out of date' : ''}</div>
   </article>
 
   <article class="alert-card" id="air-quality">
@@ -79,7 +80,7 @@ const shownHwy = road.hwy.slice(0, 6), moreHwy = road.hwy.slice(6);
   </article>
 
   <article class="alert-card" id="wildfires">
-    <h3>Wildfires <span class={`chip ${fires.some((f) => !f.oldRecord) ? 'amber' : fires.length ? 'gray' : 'green'}`}>{fires.some((f) => !f.oldRecord) ? `${fires.filter((f) => !f.oldRecord).length} reported` : fires.length ? 'Possibly outdated' : 'None reported'}</span></h3>
+    <h3>Wildfires <span class={`chip ${fires.some((f) => !f.oldRecord && f.status !== 'stale') ? 'amber' : fires.length ? 'gray' : 'green'}`}>{fires.some((f) => !f.oldRecord && f.status !== 'stale') ? `${fires.filter((f) => !f.oldRecord && f.status !== 'stale').length} reported` : fires.length ? 'Possibly outdated' : 'None reported'}</span></h3>
     {fires.length ? (<>
       <ul>{shownFires.map((f) => <li><strong>{f.name}</strong>{f.county && `, ${f.county} County`}: {f.acres ?? '?'} acres{f.containmentPct != null && `, ${f.containmentPct}% contained`}<br /><span class="quiet">{fireFacts(f, tz)}</span>{fireLinksFor(f, moreFire).length > 0 && <><br /><span class="quiet">{fireLinksFor(f, moreFire).map((l, i, a) => <><a href={l.href} target="_blank" rel="noopener noreferrer">{l.label}</a>{i < a.length - 1 ? ' · ' : ''}</>)}</span></>}</li>)}</ul>
       {moreFires.length > 0 && <details><summary>Show {moreFires.length} more</summary><ul>{moreFires.map((f) => <li><strong>{f.name}</strong>{f.county && `, ${f.county} County`}: {f.acres ?? '?'} acres{f.containmentPct != null && `, ${f.containmentPct}% contained`}<br /><span class="quiet">{fireFacts(f, tz)}</span>{fireLinksFor(f, moreFire).length > 0 && <><br /><span class="quiet">{fireLinksFor(f, moreFire).map((l, i, a) => <><a href={l.href} target="_blank" rel="noopener noreferrer">{l.label}</a>{i < a.length - 1 ? ' · ' : ''}</>)}</span></>}</li>)}</ul></details>}
