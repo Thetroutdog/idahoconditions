@@ -111,13 +111,17 @@ export function fireLinksFor(f, skip = []) {  // skip: links the card already sh
 }
 
 // Snow facts shared by the region card, the homepage card and the chips. A 24 h change is only shown when it is recent (hourly data, a few hours old) and the
-// station did not jump (a one-hour step over 6 in is a sensor glitch, flagged at fetch time). It is a depth change, which includes settling: never call it snowfall.
+// station did not jump (a one-hour step over 6 in is a sensor glitch, flagged at fetch time) and the change is not +/-1 in sensor jitter (flagged `noise` at fetch time). It is a depth change, which includes settling: never call it snowfall.
 export const SNOW_RECENT_HOURS = 12;
 export function snowGain(s) {
   const c = s?.depthChange24h;
-  if (!c || c.status !== 'fresh' || c.value == null || c.suspect) return null;
+  if (!c || c.status !== 'fresh' || c.value == null || c.suspect || c.noise) return null;
   return (Date.now() - Date.parse(c.observedAt)) / 3600000 <= SNOW_RECENT_HOURS ? c.value : null;
 }
+// A 24 h change the table should show as a dash: a sensor jump or +/-1 in jitter.
+export const snowChangeHidden = (s) => !!(s?.depthChange24h?.suspect || s?.depthChange24h?.noise);
+// Typical depth for today at this station (period-of-record median depth), or null. Not an official normal and not water content.
+export const typicalIn = (s) => (s?.typicalDepth?.value != null ? s.typicalDepth.value : null);
 export const signedIn = (n) => `${n > 0 ? '+' : n < 0 ? '\u2212' : ''}${Math.abs(n)}`;
 export const snowFresh = (s) => s.depth?.status === 'fresh' && s.depth.value !== null;
 // Every SNOTEL station a region shows anywhere (its Snow card list, the ski and Nordic area lines, the backcountry peak lines), once each. The Snow cards read this,
@@ -190,7 +194,7 @@ export function statusStrip(id) {
     sub: !deep ? 'SNOTEL stations in this region.' : [
       top ? `${top.s.depth.value} in deep` : gains.length ? 'No station gained 1 in or more in 24 h' : 'No recent 24 h change available',
       top && deep !== top.s ? `Deepest: ${deep.name} ${deep.depth.value} in` : '',
-      lead1.pctOfMedian?.value != null ? `Water content ${lead1.pctOfMedian.value}% of median` : '',
+      typicalIn(lead1) != null && snowFresh(lead1) ? `${lead1.name} typical for today: ${typicalIn(lead1)} in` : '',
       deep.depthChange24h?.suspect ? `${deep.name} jumped sharply, so its change is not shown` : '',
     ].filter(Boolean).join('. ') + '.',
     note: NOTES.avalanche,

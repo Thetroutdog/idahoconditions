@@ -66,7 +66,7 @@ for rid in now['regions']:
         o=osn.get(s['id'])
         if not o or s['depth']['value'] is None or o['depth']['value'] is None: continue
         d=s['depth']['value']-o['depth']['value']
-        if abs(d)>=SNOW_DEPTH_MIN: out['snow'].append({"region":reg,"name":s['name'],"id":s['id'],"from":o['depth']['value'],"to":s['depth']['value'],"delta":d,"pct":s['pctOfMedian']['value']})
+        if abs(d)>=SNOW_DEPTH_MIN: out['snow'].append({"region":reg,"name":s['name'],"id":s['id'],"from":o['depth']['value'],"to":s['depth']['value'],"delta":d,"typical":(s.get('typicalDepth') or {}).get('value')})
     # air
     oair={x['id']:x for x in b['air']['points']}
     for x in a['air']['points']:

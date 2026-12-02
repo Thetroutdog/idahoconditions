@@ -1,7 +1,7 @@
 ---
 // Detailed live readings for a region (the data behind the strip). Collapsed by default to keep the hub uncluttered.
 import { conditions, show, fmtTime } from '../lib/conditions.js';
-import { airDetail, alertHref, alertGist } from '../lib/regionview.js';
+import { airDetail, alertHref, alertGist, snowChangeHidden, typicalIn } from '../lib/regionview.js';
 import AqiValue from './AqiValue.astro';
 import AirForecast from './AirForecast.astro';
 import { NOTES } from '../lib/site.js';
@@ -25,9 +25,9 @@ const tz = r.tz;
   {r.snow.length > 0 && (<>
     <h3>Snow (SNOTEL)</h3>
     <table class="data-table">
-      <thead><tr><th>Station</th><th class="num">Depth</th><th class="num">24h</th><th class="num">Water</th><th class="num">% median</th></tr></thead>
-      <tbody>{r.snow.map((s) => { const d = show(s.depth, tz), c = s.depthChange24h?.suspect ? { text: '—', cls: 'missing', note: 'sensor jump' } : show(s.depthChange24h, tz), w = show(s.swe, tz), m = show(s.pctOfMedian, tz);
-        return <tr><td>{s.name}<small>{s.area}</small></td><td class={`num ${d.cls}`}>{d.text}<small>{d.note}</small></td><td class={`num ${c.cls}`}>{c.text}{c.cls === 'missing' && c.note === 'sensor jump' && <small>{c.note}</small>}</td><td class={`num ${w.cls}`}>{w.text}</td><td class={`num ${m.cls}`}>{m.text}</td></tr>; })}</tbody>
+      <thead><tr><th>Station</th><th class="num">Depth</th><th class="num">24h</th><th class="num">Typical</th></tr></thead>
+      <tbody>{r.snow.map((s) => { const d = show(s.depth, tz), hidden = snowChangeHidden(s), c = hidden ? { text: '—', cls: 'missing' } : show(s.depthChange24h, tz), t = typicalIn(s);
+        return <tr><td>{s.name}<small>{s.area}</small></td><td class={`num ${d.cls}`}>{d.text}<small>{d.note}</small></td><td class={`num ${c.cls}`}>{c.text}{s.depthChange24h?.suspect && <small>sensor jump</small>}</td><td class="num">{t != null ? `${t} in` : '—'}</td></tr>; })}</tbody>
     </table>
   </>)}
   {r.rivers.length > 0 && (<>

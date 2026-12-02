@@ -252,11 +252,15 @@ check('r3: preflight does not flag a missing What changed', 'What changed' not i
 wkl=re.findall(r'^- \*\*([^*]+):\*\* Sat ',md1,flags=re.M)
 check('r3: winter ski-area lines are A to Z by display name', wkl==sorted(wkl,key=str.lower) and wkl[0]=='Bogus Basin')
 nsec=md1.split('## Vs. Normal (to date)')[1].split('## ')[0]
-check('r3: Vs. Normal is short lines: Snowpack by region, then Rivers; no site-to-site range', re.search(r'- Snowpack: [A-Z][\w ]+ \d+% of normal, [A-Z][\w ]+ \d+%\.',nsec) is not None and re.search(r'- Rivers: lowest is the .+?, \d+% of normal for the date\.',nsec) is not None and ' to ' not in nsec.split('Rivers')[0] and 'of median' not in nsec)
-# the snowpack figure is the median of the region's SNOTEL sites
+check('r3: Vs. Normal is short lines: snow depth vs typical by region, then Rivers; no site-to-site range', re.search(r'- Snow depth: [A-Z][\w ]+ \d+% of typical for the date, [A-Z][\w ]+ \d+%\.',nsec) is not None and re.search(r'- Rivers: lowest is the .+?, \d+% of normal for the date\.',nsec) is not None and ' to ' not in nsec.split('Rivers')[0] and 'of median' not in nsec)
+# the snow depth figure is the median of the region's SNOTEL sites' depth over typical depth (sites with typical depth under 3 in left out)
 import statistics
-exp={r['name']:statistics.median(x['pctOfMedian']['value'] for x in r['snow'] if x['pctOfMedian']['value'] is not None) for r in fx['regions'].values() if any(x['pctOfMedian']['value'] is not None for x in r['snow'])}
+def _ratio(x):
+    t=(x.get('typicalDepth') or {}).get('value'); v=x['depth'].get('value')
+    return 100*v/t if t is not None and t>=3 and v is not None and x['depth'].get('status')=='fresh' else None
+exp={r['name']:statistics.median([z for z in map(_ratio,r['snow']) if z is not None]) for r in fx['regions'].values() if any(_ratio(x) is not None for x in r['snow'])}
 lo_,hi_=min(exp.items(),key=lambda z:z[1]),max(exp.items(),key=lambda z:z[1])
-check('r3: Snowpack names the lowest and highest region with the median of its sites', f"Snowpack: {lo_[0]} {lo_[1]:.0f}% of normal, {hi_[0]} {hi_[1]:.0f}%." in nsec)
+check('r3: snow depth line names the lowest and highest region with the median of its sites', f"Snow depth: {lo_[0]} {lo_[1]:.0f}% of typical for the date, {hi_[0]} {hi_[1]:.0f}%." in nsec)
+check('brief never shows water content or a percent of median', 'of median' not in md1 and 'water content' not in md1.lower() and 'water equivalent' not in md1.lower())
 
 print('\nALL PASS' if all(ok) else '\nSOME FAILED'); sys.exit(0 if all(ok) else 1)

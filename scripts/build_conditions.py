@@ -289,7 +289,7 @@ def merge_air_areas(region, now=None):
 
 
 def apply_freshness(region, now):
-    for sec, key_list in (("snow", ("depth", "swe", "depthChange24h", "pctOfMedian")), ("rivers", ("flow", "stage", "waterTemp"))):
+    for sec, key_list in (("snow", ("depth", "swe", "depthChange24h")), ("rivers", ("flow", "stage", "waterTemp"))):
         for item in region.get(sec, []):
             for k in key_list:
                 restatus(item.get(k), *CUT[sec], now)

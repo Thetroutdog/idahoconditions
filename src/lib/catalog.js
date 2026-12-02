@@ -116,7 +116,7 @@ function peakView(spot, fl, o) {
     const where = `Nearby station: ${s.name} SNOTEL, ${s.distanceMi} mi ${s.bearing}, ${rel}`;
     const d = s.depth;
     if (!d || d.value === null || d.status === 'missing') return `${where}. No current reading.`;
-    return `${where}: ${d.value} in snow depth${d.status === 'stale' ? ' (reading delayed)' : ''}${s.swe?.value != null ? `, ${s.swe.value} in water equivalent` : ''}.`;
+    return `${where}: ${d.value} in snow depth${d.status === 'stale' ? ' (reading delayed)' : ''}${s.typicalDepth?.value != null ? `; typical for today at this station is ${s.typicalDepth.value} in` : ''}.`;
   });
   const first = sts[0]?.depth;
   const metric = first && first.value !== null && first.status !== 'missing'
@@ -139,15 +139,15 @@ function areaView(spot, fl, o) {
   if (!a || !w) return null;
   const sts = conditions.regions[spot.region]?.areaStations?.[spot.id] ?? [];
   const about = spot.activity === 'ski' ? '' : 'about ';
-  const parts = sts.map((s) => {
+  const parts = sts.map((s, i) => {
     const g = s.feetVsMid, r10 = (n) => nf(Math.round(n / 10) * 10);
     const rel = Math.abs(g) < 100 ? `about the same elevation as ${w.ref}` : g > 0 ? `${about}${r10(g)} ft above ${w.ref}` : `${about}${r10(-g)} ft below ${w.ref}`;
     const where = `${s.name} SNOTEL station, ${s.distanceMi} mi ${s.bearing} ${w.near}, ${rel}`;
     const d = s.depth;
     if (!d || d.value === null || d.status === 'missing') return `${where}: no current reading.`;
     const ch = s.depthChange24h;
-    const chg = ch && ch.value !== null && ch.status !== 'missing' && !ch.suspect && ch.value !== 0 ? `, ${ch.value > 0 ? '+' : '\u2212'}${Math.abs(ch.value)} in over 24 h` : '';
-    return `${where}: ${d.value} in snow depth${chg}${d.status === 'stale' ? ' (reading delayed)' : ''}.`;
+    const chg = i === 0 && ch && ch.value !== null && ch.status !== 'missing' && !ch.suspect && !ch.noise && ch.value !== 0 ? `, ${ch.value > 0 ? '+' : '\u2212'}${Math.abs(ch.value)} in over 24 h` : '';
+    return `${where}: ${d.value} in snow depth${chg}${d.status === 'stale' ? ' (reading delayed)' : ''}${s.typicalDepth?.value != null ? `; typical for today is ${s.typicalDepth.value} in` : ''}.`;
   });
   const first = sts[0]?.depth;
   const metric = first && first.value !== null && first.status !== 'missing'

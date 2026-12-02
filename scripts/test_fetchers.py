@@ -51,6 +51,8 @@ def fake(url, headers=None, timeout=60):
             {"attributes": {**base, "IncidentName": "MONTANA", "IncidentTypeCategory": "WF"}, "geometry": {"x": -112.0, "y": 47.0}}]}
     raise AssertionError("unexpected url " + url)
 
+_dates = [(dt.date(2027, 1, 1) + dt.timedelta(days=i)).strftime("%m-%d") for i in range(366)]   # a synthetic typical-depth lookup: every station's median is 12.5 in on every day
+fetch_snotel.load_typical = lambda: {"dates": _dates, "stations": {sid: {"name": "x", "median": [12.5] * 366} for sid in {x["snotel"]["id"] for x in sel["snow"] if x.get("snotel")}}}
 c.http_json = fake
 for m in (fetch_snotel, fetch_usgs, fetch_airnow, fetch_nifc):
     m.http_json = fake
@@ -63,7 +65,9 @@ for name, mod in (("snotel", fetch_snotel), ("usgs", fetch_usgs), ("airnow", fet
     assert parts[name]["ok"], parts[name]["error"]
 
 snow = [e for r in parts["snotel"]["regions"].values() for e in r.get("snow", [])]
-assert snow and snow[0]["basis"] == "hourly" and snow[0]["depth"]["value"] == 9 and snow[0]["depthChange24h"]["value"] == 4 and snow[0]["pctOfMedian"]["value"] == 120, snow[0]   # hourly: depth, change and water content from the same hour
+assert snow and snow[0]["basis"] == "hourly" and snow[0]["depth"]["value"] == 9 and snow[0]["depthChange24h"]["value"] == 4, snow[0]   # hourly: depth and change from the same hour
+assert "pctOfMedian" not in snow[0] and not snow[0]["depthChange24h"].get("noise"), snow[0]   # no water-content percent; a +4 in change with water rising is real
+assert snow[0]["typicalDepth"] == {"value": 12.5, "unit": "in", "date": snow[0]["depth"]["observedAt"][5:10], "basis": "period-of-record median"}, snow[0]["typicalDepth"]
 assert snow[0]["depth"]["provisional"] and not snow[0]["depthChange24h"].get("suspect"), snow[0]
 _ska = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "snow_areas.json")))["areas"]
 _ski = {k: v for r in parts["snotel"]["regions"].values() for k, v in r.get("areaStations", {}).items()}
@@ -249,6 +253,25 @@ assert _hs["change"] is not None and not _hs["suspect"], _hs
 _hs = _sn.snow_hourly(_h([14] * 30, skip=range(0, 8)))   # the hour a day earlier is missing
 assert _hs["change"] is None, _hs
 assert _sn.snow_hourly({}) is None
+# jitter gate: +/-1 in with no water-content rise is noise; 2 in or more, or a 1 in change with water rising 0.2 in or more, is real; no water reading counts as no rise
+assert _sn.is_noise(1, 0.0) and _sn.is_noise(-1, None) and _sn.is_noise(1, 0.1)
+assert not _sn.is_noise(0, 0.0) and not _sn.is_noise(2, 0.0) and not _sn.is_noise(-3, None) and not _sn.is_noise(None, None)
+assert not _sn.is_noise(1, 0.2), "1 in with real water gain is new snow"
+_hs = _sn.snow_hourly(_h([20] * 30 + [21] * 6))   # +1 in over 24 h with no water series: a hourly change that the gate calls noise
+assert _hs["change"] == 1 and _sn.is_noise(_hs["change"], _hs["swe_change"]), _hs
+# typical depth: looked up by the calendar day of the reading; unknown station or day gives none
+_tp = {"dates": ["12-01", "12-02"], "stations": {"1:ID:SNTL": {"median": [17.5, 18.0]}}}
+assert _sn.typical_depth(_tp, "1:ID:SNTL", "2026-12-02T08:00")["value"] == 18.0
+assert _sn.typical_depth(_tp, "9:ID:SNTL", "2026-12-02T08:00") is None and _sn.typical_depth(_tp, "1:ID:SNTL", "2026-12-03T08:00") is None and _sn.typical_depth(None, "1:ID:SNTL", None) is None
+import fetch_snotel_typical as _ty
+_rows = [{"date": d, "Median (POR)": 12.04} for d in [(dt.date(2027, 10, 1) + dt.timedelta(days=i)).strftime("%m-%d") for i in range(366)]]
+_d, _m = _ty.parse(_rows)
+assert len(_d) == 366 and _m[0] == 12.0 and "12-02" in _d
+for _bad in ([], [{"date": "12-02"}] * 366, [{"date": "12-02", "Median (POR)": None}] * 366):
+    try:
+        _ty.parse(_bad); raise SystemExit("bad POR table accepted")
+    except RuntimeError:
+        pass
 print("hourly snow tests ok")
 
 

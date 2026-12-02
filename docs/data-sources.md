@@ -8,7 +8,7 @@ Status: **probed live on 2026-11-15** (`scripts/probe_sources.py`, run locally; 
 |---|---|---|---|---|---|
 | **NWS** api.weather.gov | 12-hr forecasts (14 periods), alerts by state/zone, grid data | No; User-Agent with contact | Limit unpublished; responses cache about 5 s | Open data | **yes** (11 points, ID alerts) |
 | **AirNow** | Current AQI per pollutant by lat/long (new service) | Yes (have it) | Observations hourly; ~280 ms/call | Label preliminary, credit agencies, don't alter AQI values/colors (plan) | **yes** |
-| **NRCS AWDB** | SNOTEL snow depth, SWE, precip, temp; daily + hourly; 1991-2020 medians | No | Whole-state latest values in one call (~3.5 s) | Public domain | **yes** |
+| **NRCS AWDB** | SNOTEL snow depth, SWE, precip, temp; daily + hourly. Typical depth comes from the NWCC AWS Plot period-of-record snow-depth files (scripts/fetch_snotel_typical.py -> data/snotel_typical_depth.json), not AWDB | No | Whole-state latest values in one call (~3.5 s) | Public domain | **yes** |
 | **USGS Water Data** | Streamflow (cfs), latest + daily + continuous; site metadata | Optional; works without | `latest-continuous` returns no-cache; `daily` caches 1 hr | Federal data; values marked Provisional | **yes** (no key used) |
 | **NIFC WFIGS** | Fire incident points and perimeters | No | Cache 5 min | Open data | **yes** |
 | **Idaho 511** | Roads, passes, events, alerts, cameras, weather stations (keyed); WZDx work zones (keyless) | Key received 2026-11-17; fetcher written (scripts/fetch_511.py), not yet run live | 10 calls / 60 s | Terms appear at signup | WZDx **yes**; keyed: pending |

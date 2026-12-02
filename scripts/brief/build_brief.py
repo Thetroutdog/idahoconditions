@@ -81,7 +81,7 @@ def bullet(g):
     if t=='closure':
         where=loc(x['desc'].replace(' (FAKE)',''))
         return f"{x['road']} {where} ({x['region']}) " + ("reopened." if x['kind']=='cleared' else f"closed{', through '+bt(x['end'],'%b %-d') if x.get('end') else ''}.")
-    if t=='snow': return f"{sn(x['id'],x['name'])} SNOTEL ({x['region']}): {x['from']:g} → {x['to']:g} in., now {x['pct']}% of median."
+    if t=='snow': return f"{sn(x['id'],x['name'])} SNOTEL ({x['region']}): {x['from']:g} → {x['to']:g} in."+(f" Typical for today: {x['typical']:g} in." if x.get('typical') is not None else "")
     if t=='river': return f"{rv(x['id'],x['name'])} ({x['region']}): {x['from']:,.0f} → {x['to']:,.0f} cfs ({x['pct']:+d}%)."
     if t=='air': return f"{x['place']} ({x['region']}) air: {x['from']} → {x['to']}, preliminary."
     if t=='fire': return (f"{x['name']} ({x['region']}) fire dropped off the NIFC list." if x['kind']=='dropped' else f"Prescribed burns listed, {x['region']}: {x['now']} ({x['delta']:+d}).")
@@ -206,10 +206,17 @@ for r in d['regions'].values():
 if rows: q,lowv=min(rows,key=lambda z:z[0])
 else: q,lowv=None,None   # no medians file yet: skip the river comparison and say so
 import statistics
-byreg=[(r['name'],statistics.median(x['pctOfMedian']['value'] for x in r['snow'] if x['pctOfMedian']['value'] is not None)) for r in d['regions'].values() if any(x['pctOfMedian']['value'] is not None for x in r['snow'])]
+TYPICAL_MIN_IN=3   # below this typical depth a percent is meaningless (early season), so the station is left out
+def depth_ratio(x):
+    t=(x.get('typicalDepth') or {}).get('value'); v=(x.get('depth') or {}).get('value')
+    return 100*v/t if t is not None and t>=TYPICAL_MIN_IN and v is not None and (x['depth'].get('status')=='fresh') else None
+byreg=[]
+for r in d['regions'].values():
+    rr=[z for z in (depth_ratio(x) for x in r['snow']) if z is not None]
+    if rr: byreg.append((r['name'],statistics.median(rr)))
 byreg.sort(key=lambda z:z[1])
-if len(byreg)>=2: snow_line=f"Snowpack: {byreg[0][0]} {byreg[0][1]:.0f}% of normal, {byreg[-1][0]} {byreg[-1][1]:.0f}%."
-elif byreg: snow_line=f"Snowpack: {byreg[0][0]} {byreg[0][1]:.0f}% of normal."
+if len(byreg)>=2: snow_line=f"Snow depth: {byreg[0][0]} {byreg[0][1]:.0f}% of typical for the date, {byreg[-1][0]} {byreg[-1][1]:.0f}%."
+elif byreg: snow_line=f"Snow depth: {byreg[0][0]} {byreg[0][1]:.0f}% of typical for the date."
 else: snow_line=None
 river_line=f"Rivers: lowest is the {rv(lowv['id'],lowv['name'])}, {q*100:.0f}% of normal for the date." if rows else "Rivers: no medians loaded yet, so no comparison."
 normal=[x for x in ([snow_line,river_line] if S['normalOrder'][0]=='snow' else [river_line,snow_line]) if x]
