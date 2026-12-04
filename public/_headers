@@ -11,3 +11,8 @@ https://:version.:project.pages.dev/*
 /data/*
   X-Robots-Tag: noindex
   Cache-Control: public, max-age=300
+
+# Build health summary (written to dist/status.json by scripts/publish_status.py) for external uptime monitors: not for search results, short cache.
+/status.json
+  X-Robots-Tag: noindex
+  Cache-Control: public, max-age=60

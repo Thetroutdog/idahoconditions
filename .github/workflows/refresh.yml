@@ -81,6 +81,11 @@ jobs:
         continue-on-error: true
         run: python3 scripts/publish_monitor.py
 
+      # Writes dist/status.json (served at /status.json): build time, source health, no error text. An external monitor checks it. A failure only skips the file.
+      - name: Publish status.json for monitoring
+        continue-on-error: true
+        run: python3 scripts/publish_status.py
+
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3
         with:
@@ -88,9 +93,31 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy dist --project-name=idahoconditions --branch=${{ github.ref_name }}
 
+      # HEARTBEAT to healthchecks.io: a ping every 30 minutes after a good build and deploy of main (a dev preview never pings). Expected rhythm: the check is set to
+      # period 30 minutes, grace 60 minutes, so it alerts after 90 minutes of silence (two missed runs plus slack). Those numbers are for people; nothing here uses them.
+      # The ping URL is the secret HEALTHCHECKS_PING_URL (Settings > Secrets and variables > Actions). Never print it. While the secret is unset both steps skip and the run stays green.
+      - name: Heartbeat (success)
+        if: success() && github.ref_name == 'main' && steps.health.outcome != 'failure'
+        continue-on-error: true
+        env:
+          HEALTHCHECKS_PING_URL: ${{ secrets.HEALTHCHECKS_PING_URL }}
+        run: |
+          if [ -z "$HEALTHCHECKS_PING_URL" ]; then echo "HEALTHCHECKS_PING_URL not set; skipping heartbeat"; exit 0; fi
+          curl -fsS -m 10 --retry 3 --retry-delay 5 -o /dev/null "$HEALTHCHECKS_PING_URL" >/dev/null 2>&1 || echo "::warning::heartbeat ping failed"
+
       # The deploy above already published the stale labels. Failing here sends GitHub's failure email only when the site really is stale.
       - name: Fail the run if every source is down
         if: steps.health.outcome == 'failure'
         run: |
           echo "Every data source is down (or conditions.json is unreadable). See the Source health step."
           exit 1
+
+      # Tells healthchecks.io right away when a main run fails (including the "every source is down" exit above).
+      - name: Heartbeat (failure)
+        if: failure() && github.ref_name == 'main'
+        continue-on-error: true
+        env:
+          HEALTHCHECKS_PING_URL: ${{ secrets.HEALTHCHECKS_PING_URL }}
+        run: |
+          if [ -z "$HEALTHCHECKS_PING_URL" ]; then echo "HEALTHCHECKS_PING_URL not set; skipping heartbeat"; exit 0; fi
+          curl -fsS -m 10 --retry 3 --retry-delay 5 -o /dev/null "${HEALTHCHECKS_PING_URL%/}/fail" >/dev/null 2>&1 || echo "::warning::heartbeat ping failed"
