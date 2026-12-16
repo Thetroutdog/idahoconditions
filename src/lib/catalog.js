@@ -295,7 +295,7 @@ export function rollup(list, slug, extra = '') {
 }
 export function tileSummary(slug, count) {
   const s = seasonState(slug);
-  if (slug === 'ski' && skiFile.asOf && s !== 'low') return `Status by area, as of ${shortDay(skiFile.asOf)}. Open the list for each area.`;
+  if (slug === 'ski' && skiFile.asOf && s !== 'low') return 'Status by area. Open the list for each area.'; // no file date: rows carry their own checked dates
   return s === 'low' ? `${lowWord(slug)} in ${monthName}. Spots and links are still here.` : s === 'pre' ? 'Preseason. Opening dates come from each area.' : 'In season. Open the list for sources and links.';
 }
 
