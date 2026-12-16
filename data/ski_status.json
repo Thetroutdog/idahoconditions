@@ -1,127 +1,128 @@
 {
  "_note": "Hand-edited. Copy the newest pass from the notes folder ski-status.md. status: open | limited | weekends | closed | unknown. label (optional) overrides the pill text; opening (closed areas) is free text. A row older than 9 days shows 'Check the area'.",
- "asOf": "2026-11-30",
+ "asOf": "2026-12-14",
  "spots": {
   "panhandle-schweitzer": {
-   "status": "limited",
-   "label": "Limited ops",
-   "detail": "Limited operations: Basin Express and the Musical Carpet are running, with Midway the one run open.",
+   "status": "open",
+   "detail": "Open daily as of the Dec 7 report.",
    "url": "https://www.schweitzer.com/mountain-info/mountain-report",
-   "checkedAt": "2026-11-30"
+   "checkedAt": "2026-12-14"
   },
   "panhandle-silver-mountain": {
    "status": "closed",
-   "detail": "Lifts 0 of 7 open.",
+   "opening": "Dec 17",
+   "detail": "Closed Mon and Tue; tubing and bunny hill open Wed Dec 16, Chair 2 Basin skiing planned Thu Dec 17.",
    "url": "https://silvermt.com/snow-report/",
-   "checkedAt": "2026-11-30"
+   "checkedAt": "2026-12-14"
   },
   "panhandle-lookout-pass": {
-   "status": "closed",
-   "detail": "Closed until more snow arrives.",
+   "status": "open",
+   "detail": "Opened Dec 12-13; Peak 1 Quad and trails open.",
    "url": "https://skilookout.com/snow-report",
-   "checkedAt": "2026-11-30"
+   "checkedAt": "2026-12-14"
   },
   "clearwater-bald-mountain": {
    "status": "closed",
    "detail": "The area's page shows nothing for 2026-27 yet.",
    "url": "https://skibaldmountain.com/",
-   "checkedAt": "2026-11-30"
+   "checkedAt": "2026-12-14"
   },
   "clearwater-cottonwood-butte": {
    "status": "closed",
    "detail": "The area's page shows nothing for 2026-27 yet.",
    "url": "https://www.cottonwoodbutte.org/",
-   "checkedAt": "2026-11-30"
+   "checkedAt": "2026-12-14"
   },
   "clearwater-snowhaven": {
    "status": "closed",
    "opening": "Dec 19",
    "detail": "Weather dependent; needs enough snow.",
    "url": "https://grangeville.us/snowhaven-facebook2/ski-tickets-and-hours-of-operation/",
-   "checkedAt": "2026-11-30"
+   "checkedAt": "2026-12-14"
   },
   "southwest-bogus-basin": {
-   "status": "weekends",
-   "detail": "Closed midweek; next open Saturday Dec 5 if conditions allow.",
+   "status": "open",
+   "detail": "Running midweek: 6 of 10 lifts and 27 of 93 trails open on Monday.",
    "url": "https://bogusbasin.org/your-mountain/trails-grooming/",
-   "checkedAt": "2026-11-30"
+   "checkedAt": "2026-12-14"
   },
   "southwest-brundage-mountain": {
-   "status": "weekends",
-   "detail": "Closed midweek; open weekends as terrain allows.",
+   "status": "limited",
+   "label": "Limited",
+   "detail": "Open Monday with Bluebird, Lakeview, Easy Street and the Easy Rider conveyor; Main Street closed.",
    "url": "https://brundage.com/on-the-mountain/snow-report/",
-   "checkedAt": "2026-11-30"
+   "checkedAt": "2026-12-14"
   },
   "southwest-tamarack-resort": {
-   "status": "closed",
-   "detail": "Not announced yet; 0 lifts running.",
+   "status": "open",
+   "detail": "Open (checked by hand Dec 15).",
    "url": "https://tamarackidaho.com/the-mountain/snow-report",
-   "checkedAt": "2026-11-30"
+   "checkedAt": "2026-12-15"
   },
   "southwest-little-ski-hill": {
    "status": "closed",
    "opening": "Dec 18",
-   "detail": "Conditions permitting.",
+   "detail": "Temporarily closed; noon to 8 PM, snow permitting.",
    "url": "https://payettelakesskiclub.org/pages/little-ski-hill",
-   "checkedAt": "2026-11-30"
+   "checkedAt": "2026-12-14"
   },
   "magic-valley-sun-valley-bald-mountain-dollar": {
    "status": "open",
-   "detail": "2 of 12 lifts and 11 of 109 trails open.",
+   "detail": "Open (checked by hand Dec 15).",
    "url": "https://www.sunvalley.com/the-mountain/mountain-report",
-   "checkedAt": "2026-11-30"
+   "checkedAt": "2026-12-15"
   },
   "magic-valley-pomerelle": {
-   "status": "closed",
-   "detail": "Lifts 0 of 3 open.",
+   "status": "unknown",
+   "detail": "Page shows 3/3 and 32/32 with no status text; unclear if open.",
    "url": "https://www.pomerelle.com/conditions",
-   "checkedAt": "2026-11-30"
+   "checkedAt": "2026-12-14"
   },
   "magic-valley-soldier-mountain": {
    "status": "closed",
    "opening": "Opening soon",
    "detail": "No status posted yet.",
    "url": "https://soldiermountain.com/",
-   "checkedAt": "2026-11-30"
+   "checkedAt": "2026-12-14"
   },
   "magic-valley-magic-mountain": {
    "status": "closed",
    "detail": "Page lists holiday hours Dec 28 to Jan 5; no earlier date posted.",
    "url": "https://magicmountainresort.com/",
-   "checkedAt": "2026-11-30"
+   "checkedAt": "2026-12-14"
   },
   "magic-valley-rotarun": {
    "status": "limited",
    "label": "Limited",
    "detail": "Wed and Fri 6-9 PM, Sat and Sun 11 AM-3 PM; free community night Wednesdays starting Jan 7.",
    "url": "https://rotarun.org/",
-   "checkedAt": "2026-11-30"
+   "checkedAt": "2026-12-14"
   },
   "southeast-pebble-creek": {
    "status": "closed",
    "opening": "mid-December",
    "detail": "Projected opening.",
    "url": "https://pebblecreekskiarea.com/snow-report/",
-   "checkedAt": "2026-11-30"
+   "checkedAt": "2026-12-14"
   },
   "upper-snake-kelly-canyon": {
-   "status": "closed",
-   "opening": "Dec 5",
-   "detail": "Opening day.",
+   "status": "unknown",
+   "detail": "Opening day was set for Dec 11; the page shows no current status.",
    "url": "https://kellycanyonresort.com/",
-   "checkedAt": "2026-11-30"
+   "checkedAt": "2026-12-14"
   },
   "upper-snake-grand-targhee-wy-idaho-access": {
    "status": "open",
-   "detail": "4 of 6 lifts and 59 of 95 runs open.",
+   "detail": "Open (checked by hand Dec 15).",
    "url": "https://www.grandtarghee.com/the-mountain/cams-conditions/mountain-report",
-   "checkedAt": "2026-11-30"
+   "checkedAt": "2026-12-15"
   },
   "salmon-lost-trail-powder-mountain": {
-   "status": "closed",
-   "detail": "Open Thursday to Sunday once running.",
+   "status": "weekends",
+   "label": "Thu-Sun",
+   "detail": "Open Thursday to Sunday.",
    "url": "https://losttrail.com/snow-report/",
-   "checkedAt": "2026-11-30"
+   "checkedAt": "2026-12-14"
   }
  }
 }
