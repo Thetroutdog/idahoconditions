@@ -33,7 +33,7 @@ const noun = activity === 'ski' ? 'areas' : 'spots';
         
       </div>
       <ActivityChips region={region} current={activity} />
-      <p class="verdict">{rollup(list, activity)}</p>
+      {activity !== 'ski' && <p class="verdict">{rollup(list, activity)}</p>}{/* ski: each row shows its own status and date */}
       <LocalSection id={region} activity={activity} open />
       <p class="legal-line">{NOTES.general} <a href="/terms/">Terms</a></p>
       <SpotTable rows={rows} variant="activity" label={activity === 'ski' ? 'Area' : 'Spot'} hideStatus={['golf', 'ski', 'nordic', 'backcountry'].includes(activity)} />
