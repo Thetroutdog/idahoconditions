@@ -23,7 +23,7 @@ const noun = slug === 'ski' ? 'areas' : 'spots';
         {groups.map((g) => <a class="chip-btn" href={`/${slug}/?region=${g.region.id}`} data-region-chip={g.region.id} data-keep-scroll data-astro-prefetch>{g.region.name}<span class="cnt">{g.rows.length}</span></a>)}
       </div>
     </div>
-    <p class="verdict">{rollup(all, slug, ` across ${groups.length} regions`)}</p>
+    {slug !== 'ski' && <p class="verdict">{rollup(all, slug, ` across ${groups.length} regions`)}</p>}{/* ski: each row shows its own status and date */}
     <p class="legal-line">{NOTES.general} <a href="/terms/">Terms</a></p>
     <div data-statewide>
       {groups.map((g) => (

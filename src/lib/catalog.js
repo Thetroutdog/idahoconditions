@@ -66,16 +66,7 @@ export function skiStatusOf(spot) {
   if (!m) return { kind: 'unknown', text: 'Check the area', cls: 'muted', detail: '', url: e.url, asOf };
   return { kind: e.status, ...m, detail: e.detail || '', url: e.url, asOf };
 }
-// "2 open, 2 limited, 2 open weekends, 13 not open yet or unchecked · as of Nov 30" for a list of ski spots (null when there is no status data).
-export function skiCounts(list) {
-  const sts = list.map(skiStatusOf);
-  if (!list.length || sts.some((x) => !x)) return null;
-  const n = (k) => sts.filter((x) => x.kind === k).length;
-  const rest = sts.filter((x) => x.kind === 'closed' || x.kind === 'unknown').length;
-  const bits = [[n('open'), 'open'], [n('limited'), 'limited'], [n('weekends'), 'open weekends'], [rest, 'not open yet or unchecked']].filter(([c]) => c > 0).map(([c, w]) => `${c} ${w}`);
-  return `${bits.join(', ')}${skiFile.asOf ? ` · as of ${shortDay(skiFile.asOf)}` : ''}`;
-}
-export const seasonTag = (slug, list) => (slug === 'ski' && skiCounts(list)) || seasonLabel[seasonState(slug)].toLowerCase();
+export const seasonTag = (slug, list) => seasonLabel[seasonState(slug)].toLowerCase();
 
 // Trail activities are not shut for the winter (low trails and the Boise foothills stay usable), so their out-of-season label reads "Low season", not "Off season".
 const lowWord = (slug) => (slug === 'hike' || slug === 'mtb' ? 'Low season' : 'Off season');
@@ -300,8 +291,7 @@ export function seasonClause(slug) {
 }
 export function rollup(list, slug, extra = '') {
   const live = list.filter((s) => readingFor(s)).length;
-  const sk = slug === 'ski' ? skiCounts(list) : null; // ski: real per-area status instead of the month rule
-  return `${plural(list.length, 'spot')}${extra}. ${sk ?? seasonClause(slug)}${live ? ` ${live} with a live reading.` : ''}`;
+  return `${plural(list.length, 'spot')}${extra}. ${seasonClause(slug)}${live ? ` ${live} with a live reading.` : ''}`;
 }
 export function tileSummary(slug, count) {
   const s = seasonState(slug);
