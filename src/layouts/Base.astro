@@ -112,6 +112,59 @@ const siteLdJson = JSON.stringify(siteLd).replace(/</g, '\\u003c');
       </div>
     </footer>
     <script>
+      // Scroll on a browser refresh. Astro's router (and the browser) put a reloaded page back at its old scroll position; a reader who refreshes expects the top.
+      // A refresh opens at the top, or at the #anchor when the URL has one. An auto-refresh (below) saved the reader's position first and goes back to it instead.
+      // Other loads (first visit, Back/Forward, in-site links and the data-keep-scroll chips) are left alone.
+      const AUTO_KEY = 'ic-auto-reload';
+      const ss = {
+        get(k: string) { try { return sessionStorage.getItem(k); } catch { return null; } },
+        set(k: string, v: string) { try { sessionStorage.setItem(k, v); } catch { /* storage blocked: skip */ } },
+        del(k: string) { try { sessionStorage.removeItem(k); } catch { /* storage blocked: skip */ } },
+      };
+      const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+      if (nav?.type === 'reload') {
+        let saved: { path?: string; y?: number } | null = null;
+        try { saved = JSON.parse(ss.get(AUTO_KEY) || 'null'); } catch { saved = null; }
+        ss.del(AUTO_KEY);
+        const auto = saved && saved.path === location.pathname + location.search && typeof saved.y === 'number' ? saved.y : null;
+        try { history.scrollRestoration = 'manual'; } catch { /* not supported */ }
+        const place = () => {
+          if (auto !== null) { window.scrollTo(0, auto); return; }
+          const id = location.hash ? decodeURIComponent(location.hash.slice(1)) : '';
+          const el = id ? document.getElementById(id) : null;
+          if (el) el.scrollIntoView(); else window.scrollTo(0, 0);
+        };
+        place();
+        // Some browsers restore the old position late, after load; place the page again then.
+        if (document.readyState === 'complete') requestAnimationFrame(place); else addEventListener('load', () => requestAnimationFrame(place), { once: true });
+      }
+
+      // Auto-refresh. Pages are static, so new data (deployed about every 30 minutes) only shows after a reload. Reload once the next deploy should be out:
+      // the page's data time (ic-generated) plus 33 minutes, or 30 minutes after the page opened if that time is missing or already past. Never on sample data,
+      // never in a hidden tab (it waits until the tab is shown), never while the reader is typing, and never twice within 5 minutes (so a broken deploy can't loop).
+      let dueAt = 0;
+      function planReload() {
+        const gen = Date.parse(document.querySelector('meta[name="ic-generated"]')?.getAttribute('content') || '');
+        const sample = document.querySelector('meta[name="ic-sample"]')?.getAttribute('content') === '1';
+        const now = Date.now();
+        dueAt = sample ? 0 : Number.isFinite(gen) && gen + 33 * 60000 > now ? gen + 33 * 60000 : now + 30 * 60000;
+      }
+      function readerBusy() {
+        const a = document.activeElement as HTMLElement | null;
+        if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT|IFRAME)$/.test(a.tagName))) return true;   // IFRAME: the beehiiv signup popup
+        return [...document.querySelectorAll('form[data-signup] input')].some((i) => (i as HTMLInputElement).value.trim() !== '');
+      }
+      function maybeReload() {
+        if (!dueAt || Date.now() < dueAt || document.visibilityState !== 'visible' || readerBusy()) return;
+        const last = Number(ss.get('ic-auto-reload-at') || 0);
+        if (Date.now() - last < 5 * 60000) return;
+        ss.set('ic-auto-reload-at', String(Date.now()));
+        ss.set(AUTO_KEY, JSON.stringify({ path: location.pathname + location.search, y: window.scrollY }));
+        location.reload();
+      }
+      setInterval(maybeReload, 30000);
+      document.addEventListener('visibilitychange', maybeReload);
+
       // Delegated handlers so they keep working after in-place page swaps.
       document.addEventListener('submit', (e) => {
         const f = (e.target as HTMLElement).closest('[data-signup]');
@@ -173,13 +226,14 @@ const siteLdJson = JSON.stringify(siteLd).replace(/</g, '\\u003c');
         if (!Number.isFinite(t) || (Date.now() - t) / 60000 <= 90) return;
         if (bar) { bar.className = 'alert-bar gray'; bar.innerHTML = '<div class="alert-bar-inner"><span class="alert-kicker">No current data</span><strong>Data delayed. Check weather.gov and 511.idaho.gov for current warnings.</strong></div>'; }
       }
-      document.addEventListener('astro:page-load', () => { applyQuery(); checkStale(); });
+      document.addEventListener('astro:page-load', () => { applyQuery(); checkStale(); planReload(); });
       document.addEventListener('astro:after-swap', () => {
         const y = (window as any).__keepY;
         if (typeof y === 'number') { window.scrollTo(0, y); (window as any).__keepY = null; }
       });
       applyQuery();
       checkStale();
+      planReload();
     </script>
   </body>
 </html>
