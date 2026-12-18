@@ -110,7 +110,14 @@ def grid_days(spot):
     gk=(SPOTS.get('bySpot') or {}).get(spot); g=(SPOTS.get('grids') or {}).get(gk) if gk else None
     return (g or {}).get('days') or []
 def degs(x): return f"{x['hi']}°" if x.get('hi') is not None else ''
-wk=[]; watch=None
+wk=[]; watch=None; wet={'Saturday':[],'Sunday':[]}; nwk=0
+# Watch (Bottom line) reads each day's DAYTIME forecast text only. A day's precipChance is the day or night worse of the two,
+# so it must never be shown next to the daytime sky text (Dec 10: "partly sunny Saturday (98%)" paired Saturday with Saturday night).
+PRECIP_WORD=re.compile(r'\b(snow|rain|showers|sleet|drizzle|thunderstorms?|freezing)\b')
+def wet_kind(short):
+    s=(short or '').lower()
+    if not PRECIP_WORD.search(s) or re.search(r'\bchance\b',s): return None   # "chance of" and "slight chance" don't count
+    return 'snow' if 'snow' in s and 'rain' not in s else 'rain' if 'snow' not in s else 'rain and snow'
 PLACES=sorted(S['places'],key=lambda p:p['label'].lower()) if all('spot' in p for p in S['places']) else S['places']   # winter ski areas A to Z; summer keeps the configured order
 for pl in PLACES:
     if 'spot' in pl: daylist=grid_days(pl['spot'])                      # winter: the ski area's own NWS grid (mid-mountain to summit)
@@ -119,8 +126,28 @@ for pl in PLACES:
     a,b=days.get(sat),days.get(sun)
     if not a or not b: wk.append(f"**{pl['label']}:** [CHECK: no weekend forecast]"); continue
     wk.append(f"**{pl['label']}:** Sat {short(a['short'])}, {degs(a)}; Sun {short(b['short'])}, {degs(b)}")
+    nwk+=1
     for nm,x in (("Saturday",a),("Sunday",b)):
-        if (x.get('precipChance') or 0)>=60 and (watch is None or x['precipChance']>watch[2]): watch=(pl['label'],nm,x['precipChance'],x['short'])
+        k=wet_kind(x.get('short'))
+        if k: wet[nm].append((0 if re.search(r'\blikely\b',x['short'].lower()) is None else 1,pl['label'],k))
+def place_short(label):   # "Bogus Basin" -> "Bogus", "Grand Targhee" -> "Targhee", "Stanley / Sawtooths" -> "Stanley"
+    n=label.split(' /')[0]; n=re.sub(r'^Grand ','',n); return re.sub(r' (Basin|Pass|Mountain)$','',n)
+def andlist(xs): return xs[0] if len(xs)==1 else ", ".join(xs[:-1])+" and "+xs[-1]
+def watch_line():
+    if not nwk: return None
+    sat_n,sun_n=len(wet['Saturday']),len(wet['Sunday'])
+    if not sat_n and not sun_n: return None
+    if sat_n*2>nwk and sun_n*2>nwk: day,when='Saturday','Saturday and Sunday'
+    elif sun_n>sat_n: day,when='Sunday',('arrives Sunday' if sat_n*3<=sun_n else 'Sunday')
+    else: day,when='Saturday','Saturday'
+    xs=sorted(wet[day],key=lambda z:(z[0],place_short(z[1]).lower()))   # plain "snow" before "snow likely", then A to Z
+    kinds={k for _,_,k in xs}; kind='Snow' if kinds=={'snow'} else 'Rain' if kinds=={'rain'} else 'Rain and snow'
+    noun='ski areas' if all('spot' in pl for pl in PLACES) else 'places we track'
+    names=[place_short(l) for _,l,_ in xs]
+    if len(xs)==nwk: where=f"every one of the {nwk} {noun}" if noun!='ski areas' else f"all {nwk} ski areas we track"
+    elif len(xs)*2>nwk: where=f"most {noun}, including {andlist(names[:4])}"
+    else: where=andlist(names)
+    return f"{kind} {when} at {where}."
 # ---------- Dated items (folds in the old Coming up): editor lines first, then ski/nordic openings and closures ----------
 MON={m:i for i,m in enumerate(['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],1)}
 def editor_dated(raw):
@@ -136,15 +163,8 @@ def editor_dated(raw):
 def endp(t): return t if t[-1:] in '.!?' else t+'.'
 dated_ed=[(o,t) for o,t in editor_dated(DATED_RAW)]
 auto=[]
-if 'ski' in S['datedTypes']:
-    seen=set()
-    for r in d['regions'].values():
-        for s in r.get('ski',[]):
-            oi=s.get('openingISO') or (rs['spots'].get(s['id']) or {}).get('openingISO')
-            if not oi or s['id'] in seen or s.get('status')=='open': continue
-            seen.add(s['id']); o=dt.date.fromisoformat(oi)
-            if gen.date()<o<=gen.date()+dt.timedelta(days=14):
-                auto.append((o,f"{s['name']} opening day, unconfirmed"))
+# Ski openings are not added on their own any more (Dec 10 review): every date the builder can see comes from the old resort-page
+# crawl (resort_status.json) and is unconfirmed. Only confirmed items go in Coming up; the editor adds a confirmed opening in dated-lines.txt.
 if 'closure' in S['datedTypes']:
     ex=cfg['datedExclude']
     for r in d['regions'].values():
@@ -188,15 +208,43 @@ if _ah:
 extra=[x for x in (foot,air) if x]
 while dated_lines and words(' '.join(wk+extra+dated_lines))>BUDGET['weekend'][1]: dated_lines.pop()
 # ---------- Bottom line ----------
+watch=watch_line()
 best=bb['best']
 bw=[]
 for k,v,t in best['parts']:
     if v>0 and k=='sky': bw.append(t.lower())
     if v>0 and k=='new snow': bw.append(f"after ~{best['leadSnowIn']:g} in. of forecast new snow")
 PREP='at' if best.get('spot') else 'in'   # winter picks are ski areas
-pick=BEST_BET_OVERRIDE or ('[CHECK: no ski-area weekend forecast yet, so the pick fell back to a town: '+f"{best['day']} in {best['point']}]" if best.get('fallback') else None) or f"{best['day']} {PREP} {best['point']}, {bw[0] if bw else 'the best score'} and {best['hi']}°" + (f" {bw[1]}" if len(bw)>1 else "")
+# Why this pick, in a few words (Dec 10 review): compared with every other ski area and day scored this weekend.
+# The percent shown is that same day's DAYTIME chance (precipDay), never the day-or-night worse of the two.
+def day_of(pid,date):
+    xs=grid_days(pid) if best.get('spot') else ((points.get(pid) or ({'days':[]},None))[0]['days'])
+    return next((x for x in xs if x.get('date')==date),{})
+def pts(z,k): return next((v for kk,v,_ in z['parts'] if kk==k),0)
+RANKED=bb.get('ranked') or [best]
+TIED=[]
+def top_word(word,vals,mine):   # None when every candidate has the same value (then it isn't a reason)
+    n=sum(1 for v in vals if v==mine)
+    if n>1: TIED.append(word)
+    return word if n<len(vals) else None
+why_tags=[]
+if pts(best,'sky')>=2:   # "sunniest" only for partly sunny or better, never the least-cloudy of a cloudy weekend
+    w=top_word('sunniest',[pts(z,'sky') for z in RANKED],pts(best,'sky'))
+    if w and pts(best,'sky')==max(pts(z,'sky') for z in RANKED): why_tags.append(w)
+_pd=lambda z: (day_of(z['pointId'],z['date']).get('precipDay') if day_of(z['pointId'],z['date']).get('precipDay') is not None else z.get('precip'))
+_pds=[_pd(z) for z in RANKED if _pd(z) is not None]
+best_pd=_pd(best)
+if best_pd is not None and _pds and best_pd==min(_pds):
+    w=top_word('driest',_pds,best_pd)
+    if w: why_tags.append(w)
+if pts(best,'new snow')>0 and pts(best,'new snow')==max(pts(z,'new snow') for z in RANKED): why_tags.append('most new snow before the weekend')
+facts=[short(best['short'])]+([f"{best_pd}% precip"] if best_pd is not None else [])+([f"{best['hi']}°"] if best.get('hi') is not None else [])
+# no single reason stands out (nothing sunniest, driest or snowiest): the forecast itself is the reason
+why_txt=((("one of the "+", ".join(why_tags)+" forecasts: ") if TIED else (", ".join(why_tags)+" forecast: ")) if why_tags else "")+", ".join(facts)
+why_title=(("among the " if TIED else "")+" and ".join(why_tags)) if why_tags else ", ".join([short(best['short'])]+([f"{best['hi']}°"] if best.get('hi') is not None else []))
+pick=BEST_BET_OVERRIDE or ('[CHECK: no ski-area weekend forecast yet, so the pick fell back to a town: '+f"{best['day']} in {best['point']}]" if best.get('fallback') else None) or f"{best['day']} {PREP} {best['point']}, {why_txt}"
 bottom=[f"**The numbers favor:** {pick}.", f"**Biggest change:** {biggest}.",
-        (f"**Watch:** {watch[0]}, {short(watch[3])} {watch[1]} ({watch[2]}%)." if watch else "**Watch:** nothing in particular. Enjoy it.")]
+        (f"**Watch:** {watch}" if watch else "**Watch:** nothing in particular. Enjoy it.")]
 # ---------- Vs. normal (one short paragraph; skipped when there is nothing to compare) ----------
 mmdd=gen.strftime('%m-%d'); rows=[]
 for r in d['regions'].values():
@@ -210,14 +258,30 @@ TYPICAL_MIN_IN=3   # below this typical depth a percent is meaningless (early se
 def depth_ratio(x):
     t=(x.get('typicalDepth') or {}).get('value'); v=(x.get('depth') or {}).get('value')
     return 100*v/t if t is not None and t>=TYPICAL_MIN_IN and v is not None and (x['depth'].get('status')=='fresh') else None
-byreg=[]
-for r in d['regions'].values():
-    rr=[z for z in (depth_ratio(x) for x in r['snow']) if z is not None]
-    if rr: byreg.append((r['name'],statistics.median(rr)))
-byreg.sort(key=lambda z:z[1])
-if len(byreg)>=2: snow_line=f"Snow depth: {byreg[0][0]} {byreg[0][1]:.0f}% of typical for the date, {byreg[-1][0]} {byreg[-1][1]:.0f}%."
-elif byreg: snow_line=f"Snow depth: {byreg[0][0]} {byreg[0][1]:.0f}% of typical for the date."
-else: snow_line=None
+NAME_MIN_IN=6   # a site is named only if its typical depth is at least this: a few inches either way at a low site is noise, not news
+def pct_words(v):
+    return 'well under half' if v<35 else 'about half' if v<65 else 'below normal' if v<90 else 'near normal' if v<=110 else 'slightly ahead' if v<=130 else 'well ahead'
+def pair_words(xs):   # [(name, pct)] -> "A and B are about half" / "A is about half and B is below normal"
+    w=[pct_words(v) for _,v in xs]
+    if len(xs)==2 and w[0]==w[1]: return f"{xs[0][0]} and {xs[1][0]} are {w[0]}"
+    return " and ".join(f"{n} is {x}" for (n,_),x in zip(xs,w))
+sites=[(x['name'],depth_ratio(x),(x.get('typicalDepth') or {}).get('value') or 0) for r in d['regions'].values() for x in r['snow']]
+sites=[(n,v,t) for n,v,t in sites if v is not None]
+snow_line=None
+if sites:
+    below=sum(v<90 for _,v,_ in sites); near=sum(90<=v<=110 for _,v,_ in sites); above=sum(v>110 for _,v,_ in sites); M=len(sites)
+    allw=lambda w: f"all {M} sites we track are {w}" if M>1 else f"the one site we track is {w}"
+    lead=(allw('below normal') if below==M else allw('above normal') if above==M else allw('near normal') if near==M
+          else f"most sites we track ({below} of {M}) are below normal" if below*2>M else f"most sites we track ({above} of {M}) are above normal" if above*2>M
+          else f"most sites we track ({near} of {M}) are near normal" if near*2>M else f"the sites we track are mixed ({below} below normal, {near} near, {above} above, of {M})")
+    named=sorted([(n,v) for n,v,t in sites if t>=NAME_MIN_IN],key=lambda z:z[1])
+    detail=[]
+    if len(named)>=2:
+        low=named[:2]; high=[z for z in named[-2:][::-1] if z[1]>=100 and z not in low]
+        detail.append(pair_words(low))
+        if high: detail.append(pair_words(high))
+    elif named: detail.append(pair_words(named))
+    snow_line="Snow depth: "+lead+("; "+"; ".join(detail) if detail else "")+"."
 river_line=f"Rivers: lowest is the {rv(lowv['id'],lowv['name'])}, {q*100:.0f}% of normal for the date." if rows else "Rivers: no medians loaded yet, so no comparison."
 normal=[x for x in ([snow_line,river_line] if S['normalOrder'][0]=='snow' else [river_line,snow_line]) if x]
 if not rows and not snow_line: normal=[]
@@ -231,20 +295,11 @@ omt=parse_omt(OMT_RAW)
 if omt is None: OMT=["[EDITOR: One more thing is required. Supply BRIEF_ONE_MORE_THING or one-more-thing.txt: title, URL, one-line blurb.]"]
 elif omt=='BAD': OMT=["[EDITOR: One more thing needs three parts: a title, an https:// link, and a one-line blurb.]"]
 else: OMT=[f"**Worth reading:** [{omt[0]}]({omt[1]}). {endp(omt[2])}"]
-# ---------- Avalanche ----------
-A=cfg['avalanche']; aval=None
-touch=[]
-if any(k=='new snow' and v>0 for k,v,_ in best['parts']): touch+=A['pointCenters'].get(best['pointId']) or A['regionCenters'].get(best['regionId'],[])
-for g in groups:
-    if g[0]['type']=='snow':
-        rid=next(k for k,v in d['regions'].items() if v['name']==g[0]['region']); touch+=A['regionCenters'].get(rid,[])
-touch=[c for i,c in enumerate(touch) if c not in touch[:i] and c!='avalanche_org']
-if 'avalanche' in S['sections'] and touch:
-    aval="Avalanche forecasts: "+", ".join(f"[{A['centers'][c]['name']}]({A['centers'][c]['url']})" for c in touch)+f"; everywhere else, [avalanche.org]({A['centers']['avalanche_org']['url']}). We don't restate danger. Read theirs."
-# ---------- Backcountry line under the Bottom line (winter only; links, never a danger rating) ----------
+# ---------- Backcountry line at the end of Current conditions by region (winter only; links, never a danger rating) ----------
 A=cfg['avalanche']; BACK=None
-if 'avalanche' in S['sections']:
-    BACK="**Backcountry:** read your avalanche center first. "+" · ".join(f"[{A['centers'][c]['short']}]({A['centers'][c]['url']})" for c in A['bottomLine'])
+if S.get('backcountryLine'):
+    BACK="**Backcountry:** read your avalanche center first. "+" · ".join(f"[{A['centers'][c]['short']}]({A['centers'][c]['url']})" for c in A['bottomLine'])+f" · everywhere else, [avalanche.org]({A['centers']['avalanche_org']['url']})"
+
 # ---------- By region + Sources ----------
 rl=" · ".join(f"[{r['name']}]({cfg['regionUrl'].format(id=rid)})" for rid,r in d['regions'].items())+("" if cfg['regionUrlConfirmed'] else " [CHECK: URL pattern]")
 lastfake=bool(diff.get('lastWeekIsFake'))
@@ -269,11 +324,14 @@ cap1=lambda s: s[0].upper()+s[1:]
 NUM={1:"One",2:"Two",3:"Three",4:"Four",5:"Five",6:"Six",7:"Seven",8:"Eight"}
 nm=lambda n: NUM.get(n,str(n))
 # Title (subject) and subtitle (preview) options go to brief-titles.txt; the editor pastes one of each into beehiiv's title and subtitle fields, not the body.
-SUBJECTS=[f"{cap1(subj_change)}; the numbers favor {best['day']} {PREP} {best_short}",
-          f"The numbers favor {best['day']} {PREP} {best_short}",
+# A title that names the best bet says why in a few words (no parentheses: titles are plain text)
+SUBJECTS=[f"{cap1(subj_change)}; the numbers favor {best['day']} {PREP} {best_short}, {why_title}",
+          f"The numbers favor {best['day']} {PREP} {best_short}, {why_title}",
           cap1(subj_change)]
-PREVIEWS=[("This week's draft" if NOBASE else "A quiet week" if QUIET else f"{nm(NCH)} {'change that matters' if NCH==1 else 'changes that matter'}")+f", the weekend in {nm(len(wk)).lower()} lines, and one thing worth reading.",
-          f"The weekend in {nm(len(wk)).lower()} lines, and one thing worth reading.",
+# Say what the weekend lines are, not just how many (Dec 10 review)
+WKN=f"the weekend forecast for {nm(nwk).lower()} {'place' if nwk==1 else 'places'}"
+PREVIEWS=[("This week's draft" if NOBASE else "A quiet week" if QUIET else f"{nm(NCH)} {'change that matters' if NCH==1 else 'changes that matter'}")+f", {WKN}, and one thing worth reading.",
+          f"{cap1(WKN)}, and one thing worth reading.",
           f"{cap1(subj_change)}. Plus the weekend, and one thing worth reading."]
 def uniq(xs): return [x for i,x in enumerate(xs) if x not in xs[:i]]
 SUBJECTS,PREVIEWS=uniq(SUBJECTS),uniq(PREVIEWS)
@@ -281,7 +339,7 @@ SUBJECT,PRE=SUBJECTS[0],PREVIEWS[0]
 FAKE="DEMO: \"last week\" is a FAKE snapshot made up to show the weekly diff." if lastfake else None
 open(os.path.join(OUTDIR,'brief-titles.txt'),'w').write("TITLE (subject) options. Paste one into beehiiv's title field:\n"+''.join(f"  {i}. {s}\n" for i,s in enumerate(SUBJECTS,1))+
     "\nSUBTITLE (preview) options. Paste one into beehiiv's subtitle field:\n"+''.join(f"  {i}. {s}\n" for i,s in enumerate(PREVIEWS,1)))
-CONTENT={"bottom":bottom,"editor":[x.strip() for x in EN.splitlines() if x.strip()],"changed":changed,"weekend":wk+extra+(["**Coming up:**"]+dated_lines if dated_lines else []),"normal":normal,"onemore":OMT,"avalanche":[aval] if aval else [],"links":[rl],"sources":[footer]}
+CONTENT={"bottom":bottom,"editor":[x.strip() for x in EN.splitlines() if x.strip()],"changed":changed,"weekend":wk+extra+(["**Coming up:**"]+dated_lines if dated_lines else []),"normal":normal,"onemore":OMT,"links":[rl]+([BACK] if BACK else []),"sources":[footer]}
 BULLETS={"changed","weekend","normal"}
 QUOTED={"bottom","editor","onemore"}   # beehiiv renders a <blockquote> in its quote style: the stand-in for the mock's dark and dashed boxes
 # ---------- Markdown (body only: no masthead, dateline or footer; beehiiv's template has those) ----------
@@ -289,7 +347,6 @@ m=([f"**{FAKE}**",""] if FAKE else [])
 shown=[sec for sec in S['sections'] if CONTENT[sec]]
 for i,sec in enumerate(shown):
     items=CONTENT[sec]
-    if sec=='links' and BACK: m+=[BACK,""]
     if i: m+=["---",""]   # a divider between sections, not before the first or after the last
     m+=[f"## {TITLES[sec]}",""]
     if sec=='weekend': m+=[f"- {x}" for x in wk]+[""]+[y for x in extra for y in (x,"")]+(["**Coming up:**","",*[f"- {x}" for x in dated_lines],""] if dated_lines else [])
@@ -303,7 +360,6 @@ def ul(xs): return '<ul>\n'+''.join(f'<li>{md2html_plain(x)}</li>\n' for x in xs
 h=[f'<p><strong>{html.escape(FAKE)}</strong></p>'] if FAKE else []
 for i,sec in enumerate(shown):
     items=CONTENT[sec]
-    if sec=='links' and BACK: h.append(f'<p>{md2html_plain(BACK)}</p>')
     if i: h.append('<hr>')
     h.append(f'<h2>{html.escape(TITLES[sec])}</h2>')
     if sec=='weekend': h.append(ul(wk)+''.join(f'\n<p>{md2html_plain(x)}</p>' for x in extra)+(('\n<p><strong>Coming up:</strong></p>\n'+ul(dated_lines)) if dated_lines else ''))

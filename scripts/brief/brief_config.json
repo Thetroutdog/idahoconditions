@@ -33,6 +33,7 @@
         "fire": 0.6,
         "gauge": 0.5
       },
+      "backcountryLine": true,
       "sections": [
         "bottom",
         "editor",
@@ -40,7 +41,6 @@
         "weekend",
         "normal",
         "onemore",
-        "avalanche",
         "links",
         "sources"
       ],
