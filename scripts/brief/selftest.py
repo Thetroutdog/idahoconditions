@@ -85,7 +85,7 @@ check('v4: body HTML has no masthead, footer, unsubscribe, styles, boxes or layo
 heads=re.findall(r'^## (.+)$',md1,flags=re.M)
 want=[cfg['titles'][k] for k in cfg['seasons']['winter']['sections']]
 check('v4: section headings follow the v4 order, one The weekend, no Coming up or This weekend',
-      [h for h in want if h in heads]==heads and heads.count('The weekend')==1 and not any(h in heads for h in ('Coming up','This weekend')) and all(h in heads for h in ('Bottom line','From the Desk','The weekend','One more thing','Current conditions by region','Sources')) and want==['Bottom line','From the Desk','What changed','The weekend','Vs. Normal (to date)','One more thing','Avalanche','Current conditions by region','Sources'])
+      [h for h in want if h in heads]==heads and heads.count('The weekend')==1 and not any(h in heads for h in ('Coming up','This weekend')) and all(h in heads for h in ('Bottom line','From the Desk','The weekend','One more thing','Current conditions by region','Sources')) and want==['Bottom line','From the Desk','What changed','The weekend','Vs. Normal (to date)','One more thing','Current conditions by region','Sources'])
 check('v4: One more thing renders the supplied title, link and blurb', 'Worth reading' in md1 and '[Henrys Fork Angler Notebook](https://example.org/notebook)' in md1 and 'confident duck' not in md1.split('## One more thing')[1].split('## ')[0])
 SPOTS=['panhandle-schweitzer','panhandle-lookout-pass','southwest-bogus-basin','southwest-brundage-mountain','magic-valley-sun-valley-bald-mountain-dollar','magic-valley-pomerelle','upper-snake-grand-targhee-wy-idaho-access','salmon-stanley-sawtooth-nra-fisher-creek-elk-mtn-redfish']
 check('v4: brief_config.json winter places are the eight ski-area spots, in order', [p.get('spot') for p in cfg['seasons']['winter']['places']]==SPOTS and [p['label'] for p in cfg['seasons']['winter']['places']]==['Schweitzer','Lookout Pass','Bogus Basin','Brundage','Sun Valley','Pomerelle','Grand Targhee','Stanley / Sawtooths'])
@@ -217,7 +217,7 @@ mdn,_,_=with_r2r('r2rnobest',driest=[],suggestAllWeather=False)
 check('r2r: with no driest areas and no all-weather suggestion the line says to stay off muddy trails', 'stay off muddy trails' in mdn)
 mdw,_,_=with_r2r('r2rallweather',driest=[])
 check('r2r: a muddy day with no dry area suggests all-weather trails or the Greenbelt and names no area', 'we suggest sticking to all-weather trails or the Greenbelt' in mdw and 'driest areas' not in mdw)
-check('r2r: the foothills line does not count as a forecast line (weekend line count unchanged)', mdm.count('\n- **')>=8 and 'in eight lines' in rd(os.path.join(tmp,'r2rmud'),'brief-titles.txt'))
+check('r2r: the foothills line does not count as a forecast line (weekend line count unchanged)', mdm.count('\n- **')>=8 and 'the weekend forecast for eight places' in rd(os.path.join(tmp,'r2rmud'),'brief-titles.txt'))
 
 # =========================== air quality forecast line (Idaho DEQ via AirNow) ===========================
 from zoneinfo import ZoneInfo
@@ -244,7 +244,7 @@ check('air: a past day is left out', 'Air quality:' not in mdp)
 # =========================== v4 round 3 ===========================
 check('r3: By region is now "Current conditions by region"; Vs. normal is "Vs. Normal (to date)"', '## Current conditions by region' in md1 and '## Vs. Normal (to date)' in md1 and '## By region' not in md1 and '## Vs. normal' not in md1)
 bl=md1.split('## From the Desk')[0]
-check('r3: the Backcountry line is out of the Bottom line and sits just above Current conditions by region (winter)', 'Backcountry' not in bl and re.search(r'\*\*Backcountry:\*\* read your avalanche center first\. \[Payette\]\(.+?\) · \[Sawtooth\]\(.+?\) · \[Panhandle\]\(.+?\)\n+---\n+## Current conditions by region',md1) is not None)
+check('r3: the Backcountry line is out of the Bottom line', 'Backcountry' not in bl)
 check('r3: with fewer than 2 changes there is no What changed section and no "nothing big moved" repeat', '## What changed' not in md7 and md7.lower().count('nothing big moved')==0 and 'Biggest change' in md7)
 check('r3: with 2 or more changes What changed still shows', '## What changed' in rd(o8,'brief-draft.md'))
 # preflight does not flag a missing What changed
@@ -252,15 +252,51 @@ check('r3: preflight does not flag a missing What changed', 'What changed' not i
 wkl=re.findall(r'^- \*\*([^*]+):\*\* Sat ',md1,flags=re.M)
 check('r3: winter ski-area lines are A to Z by display name', wkl==sorted(wkl,key=str.lower) and wkl[0]=='Bogus Basin')
 nsec=md1.split('## Vs. Normal (to date)')[1].split('## ')[0]
-check('r3: Vs. Normal is short lines: snow depth vs typical by region, then Rivers; no site-to-site range', re.search(r'- Snow depth: [A-Z][\w ]+ \d+% of typical for the date, [A-Z][\w ]+ \d+%\.',nsec) is not None and re.search(r'- Rivers: lowest is the .+?, \d+% of normal for the date\.',nsec) is not None and ' to ' not in nsec.split('Rivers')[0] and 'of median' not in nsec)
-# the snow depth figure is the median of the region's SNOTEL sites' depth over typical depth (sites with typical depth under 3 in left out)
-import statistics
-def _ratio(x):
-    t=(x.get('typicalDepth') or {}).get('value'); v=x['depth'].get('value')
-    return 100*v/t if t is not None and t>=3 and v is not None and x['depth'].get('status')=='fresh' else None
-exp={r['name']:statistics.median([z for z in map(_ratio,r['snow']) if z is not None]) for r in fx['regions'].values() if any(_ratio(x) is not None for x in r['snow'])}
-lo_,hi_=min(exp.items(),key=lambda z:z[1]),max(exp.items(),key=lambda z:z[1])
-check('r3: snow depth line names the lowest and highest region with the median of its sites', f"Snow depth: {lo_[0]} {lo_[1]:.0f}% of typical for the date, {hi_[0]} {hi_[1]:.0f}%." in nsec)
+check('r3: Vs. Normal is short lines: snow depth, then Rivers; no site-to-site range', re.search(r'- Snow depth: .+\.',nsec) is not None and re.search(r'- Rivers: lowest is the .+?, \d+% of normal for the date\.',nsec) is not None and ' to ' not in nsec.split('Rivers')[0] and 'of median' not in nsec)
 check('brief never shows water content or a percent of median', 'of median' not in md1 and 'water content' not in md1.lower() and 'water equivalent' not in md1.lower())
+
+# =========================== Dec 10 review fixes ===========================
+SAT,SUN='2026-11-28','2026-11-29'   # the weekend after NOW
+def with_days(name, sat_short, sun_short, sat_pc=98, sat_pday=10, n_sun=6):
+    # Every Brief ski area gets the same Saturday (daytime sky with a high day-or-night chance); n_sun of them get sun_short on Sunday.
+    dd=json.loads(json.dumps(fx)); gids=[dd['spotForecast']['bySpot'][p['spot']] for p in cfg['seasons']['winter']['places']]
+    for i,gk in enumerate(dict.fromkeys(gids)):
+        for x in dd['spotForecast']['grids'][gk]['days']:
+            if x['date']==SAT: x.update(short=sat_short,precipChance=sat_pc,precipDay=sat_pday,precipNight=sat_pc)
+            if x['date']==SUN: x.update(short=sun_short if i<n_sun else 'Mostly Sunny',precipChance=90 if i<n_sun else 5,precipDay=90 if i<n_sun else 5)
+    F=os.path.join(tmp,name+'.json'); json.dump(dd,open(F,'w'))
+    o,st,_=build(name,data=F,env={'BRIEF_EDITOR_NOTE':NOTE_OK,'BRIEF_ONE_MORE_THING':OMT_OK})
+    return rd(o,'brief-draft.md'),st
+watch=lambda md: re.search(r'\*\*Watch:\*\* (.+)',md).group(1)
+# 1. Watch: never a percent next to another period's sky; says plainly what and when
+mdw,_=with_days('fix1',  'Partly Sunny', 'Snow')
+w1=watch(mdw)
+check('fix1: Watch has no percent and no Saturday sky text when Saturday night carries the high chance', '%' not in w1 and 'partly sunny' not in w1.lower() and 'Saturday' not in w1)
+check('fix1: Watch says snow arrives Sunday at most ski areas, naming some', w1.startswith('Snow arrives Sunday at most ski areas, including ') and w1.endswith('.'))
+mdw2,_=with_days('fix1dry','Sunny','Mostly Sunny',sat_pc=5,sat_pday=5,n_sun=0)
+check('fix1: a dry weekend reads "nothing in particular"', watch(mdw2)=='nothing in particular. Enjoy it.')
+mdw3,_=with_days('fix1chance','Sunny','Chance Of Snow',sat_pc=5,sat_pday=5)
+check('fix1: "chance of snow" alone is not a Watch item', watch(mdw3)=='nothing in particular. Enjoy it.')
+check('fix1: the fixture Watch line has no percent', '%' not in watch(md1))
+# 2. Coming up: no unconfirmed ski openings, even with a closed area opening inside two weeks
+dd=json.loads(json.dumps(fx)); dd['regions']['southwest']['ski'].append({'id':'southwest-bogus-basin','name':'Bogus Basin','status':'closed','confidence':'low','openingISO':'2026-11-27','opening':'Nov 27'})
+F2=os.path.join(tmp,'fix2.json'); json.dump(dd,open(F2,'w'))
+o_2,_,_=build('fix2',data=F2,env={'BRIEF_EDITOR_NOTE':NOTE_OK,'BRIEF_ONE_MORE_THING':OMT_OK,'BRIEF_DATED_LINES':'Dec 5: Christmas tree permit window opens'})
+md2_=rd(o_2,'brief-draft.md')
+check('fix2: no unconfirmed ski openings in Coming up; editor dated lines still come first', 'unconfirmed' not in md2_ and 'opening day' not in md2_ and 'Bogus Basin opening' not in md2_ and '**Dec 5:** Christmas tree permit window opens.' in md2_)
+# 3. Vs. Normal snow depth: a sentence about sites, never a region percent from one low site
+sl=re.search(r'- Snow depth: (.+)',nsec).group(1)
+check('fix3: snow depth is about the sites we track, not a region percent', 'sites we track' in sl and not re.search(r'(Panhandle|Clearwater|Southwest|Magic Valley|Southeast|Upper Snake|Salmon) \d+%',sl) and 'of typical for the date' not in sl)
+check('fix3: a low site (Pierce R.S., 4 in typical) is not named', 'Pierce' not in sl)
+named=[x['name'] for r in fx['regions'].values() for x in r['snow'] if (x.get('typicalDepth') or {}).get('value',0)>=6 and x['name'] in sl]
+check('fix3: only sites with at least 6 in typical depth are named', all(((x.get('typicalDepth') or {}).get('value') or 0)>=6 for r in fx['regions'].values() for x in r['snow'] if x['name'] in sl) and len(named)>=1)
+# 4. No Avalanche section; one Backcountry line at the end of Current conditions by region
+check('fix4: no Avalanche heading and only one Backcountry line', '## Avalanche' not in md1 and 'Avalanche forecasts:' not in md1 and md1.count('**Backcountry:**')==1)
+check('fix4: the Backcountry line ends Current conditions by region, with avalanche.org for everywhere else', re.search(r'## Current conditions by region\n\n\[Panhandle\]\(.+?\n\n\*\*Backcountry:\*\* read your avalanche center first\. \[Payette\]\(https://payetteavalanche\.org/\) · \[Sawtooth\]\(https://www\.sawtoothavalanche\.com/\) · \[Panhandle\]\(https://www\.idahopanhandleavalanche\.org/\) · everywhere else, \[avalanche\.org\]\(https://avalanche\.org/\)\n\n---\n\n## Sources',md1) is not None)
+check('fix4: HTML has the Backcountry paragraph after the region links, before the next divider', re.search(r'<h2>Current conditions by region</h2>\s*<p>.+?</p>\s*<p><strong>Backcountry:</strong>.+?avalanche\.org</a></p>\s*<hr>',html1,flags=re.S) is not None)
+# 5. The numbers favor says why; the subtitle says what the weekend lines are
+nf5=re.search(r'\*\*The numbers favor:\*\* (.+)',md1).group(1)
+check('fix5: The numbers favor gives the forecast behind the pick', re.search(r'(Saturday|Sunday) at .+?, .+, \d+°\.$',nf5) is not None)
+check('fix5: no subtitle says "in N lines" without saying what they are', ' lines,' not in tt and 'the weekend forecast for' in tt)
 
 print('\nALL PASS' if all(ok) else '\nSOME FAILED'); sys.exit(0 if all(ok) else 1)
