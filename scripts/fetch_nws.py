@@ -6,6 +6,9 @@ import json, os, re, sys, time, urllib.request, urllib.parse, datetime as dt
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 PART = os.path.join(ROOT, "data", "parts", "nws.json")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ic_common import SourceTimeout, time_limit  # noqa: E402
+NWS_LIMIT_S = int(os.environ.get("IC_NWS_LIMIT_S") or 480)  # overall limit for the whole NWS fetch; past it the previous part is kept and marked ok=false
 UA = os.environ.get("IC_USER_AGENT") or "idahoconditions.com (contact@idahoconditions.com)"  # "or": an unset Actions secret arrives as an empty string
 MIN_SHARE_SHOW = 0.25   # alert is listed on a region page if the zone has at least this share in the region
 MIN_SHARE_LEVEL = 0.30  # ...and counts toward the region's color only at this share or more (or if it is the primary region)
@@ -430,13 +433,14 @@ def main():
     stats = {}
     try:
         prev_part = json.load(open(PART)) if os.path.exists(PART) else {}
-        fc, al = forecasts(points, prev_part, stats), alerts(zone_map)
-        part = {"source": "nws", "fetchedAt": now, "ok": True, "error": None, "forecast": fc, "alerts": al}
-        try:
-            part["spotForecast"] = spot_forecasts(stats)
-        except Exception as e:  # mountain forecasts are an add-on: never fail the whole NWS fetch (alerts, town forecasts) because of them
-            print("spot forecasts failed:", e)
-    except Exception as e:
+        with time_limit(NWS_LIMIT_S):  # whole NWS fetch; a full spot refresh (every 2 h) normally takes about 4 min, 6 on a slow day
+            fc, al = forecasts(points, prev_part, stats), alerts(zone_map)
+            part = {"source": "nws", "fetchedAt": now, "ok": True, "error": None, "forecast": fc, "alerts": al}
+            try:
+                part["spotForecast"] = spot_forecasts(stats)
+            except Exception as e:  # mountain forecasts are an add-on: never fail the whole NWS fetch (alerts, town forecasts) because of them
+                print("spot forecasts failed:", e)
+    except (Exception, SourceTimeout) as e:
         part = json.load(open(PART)) if os.path.exists(PART) else {"source": "nws", "forecast": {}, "alerts": {}, "fetchedAt": None}
         part.update({"ok": False, "error": str(e)[:200]})
         print("FAILED, keeping previous data:", e)
