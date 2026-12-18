@@ -1,7 +1,7 @@
 """Shared helpers for the data fetchers. Standard library only.
 Every fetcher writes data/parts/<source>.json; build_conditions.py merges the parts. On failure a fetcher keeps its previous
 part and marks it ok=false, so the site shows last-known data as stale instead of blank."""
-import json, os, sys, time, urllib.request, urllib.parse, datetime as dt
+import contextlib, json, os, signal, sys, time, urllib.request, urllib.parse, datetime as dt
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 PARTS = os.path.join(ROOT, "data", "parts")
@@ -52,14 +52,63 @@ def reading(value, unit, observed, source, provisional=False):
             "provisional": provisional, "source": source}
 
 
-def run_part(name, fn):
-    """fn() -> {region_slug: {section: value}}. Writes data/parts/<name>.json; keeps the previous data on failure."""
+# Overall time limit per source, in seconds. The per-request timeout only fires after that long with no data, so a server that
+# answers slowly (Dec 17: SNOTEL/AWDB) could keep a fetcher going for many minutes. Past this limit the source fails like any
+# other error: run_part keeps its previous data and marks it not-ok. refresh_all.sh also kills any fetcher still running later.
+SOURCE_LIMIT_S = int(os.environ.get("IC_SOURCE_LIMIT_S") or 300)  # env override is for scripts/test_refresh_limits.py
+
+
+class SourceTimeout(BaseException):
+    """BaseException on purpose: the many `except Exception` blocks inside fetchers (per-spot retries and the like) must not
+    swallow it and carry on past the limit. run_part and fetch_nws.main catch it by name."""
+
+
+@contextlib.contextmanager
+def time_limit(seconds):
+    """Raise SourceTimeout in the main thread once `seconds` have passed (interrupts a blocking network read). Unix only;
+    a no-op where SIGALRM is missing."""
+    if not seconds or not hasattr(signal, "SIGALRM"):
+        yield
+        return
+    def on_alarm(signum, frame):
+        raise SourceTimeout(f"gave up after {seconds} s")
+    old = signal.signal(signal.SIGALRM, on_alarm)
+    signal.alarm(int(seconds))
+    try:
+        yield
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, old)
+
+
+def mark_failed(name, error):
+    """Mark an existing data/parts/<name>.json not-ok, keeping its data (used when refresh_all.sh had to kill a fetcher).
+    A missing part stays missing, as it would have after the killed run."""
+    path = os.path.join(PARTS, f"{name}.json")
+    if not os.path.exists(path):
+        return None
+    try:
+        part = json.load(open(path))
+    except Exception:  # unreadable: leave it; build_conditions already copes with a bad part
+        return None
+    part.update({"ok": False, "error": str(error)[:200]})
+    tmp = path + ".tmp"
+    with open(tmp, "w") as fh:
+        json.dump(part, fh, indent=1)
+    os.replace(tmp, path)
+    return part
+
+
+def run_part(name, fn, limit=None):
+    """fn() -> {region_slug: {section: value}}. Writes data/parts/<name>.json; keeps the previous data on failure,
+    including when fn runs past `limit` seconds (default SOURCE_LIMIT_S)."""
     path = os.path.join(PARTS, f"{name}.json")
     os.makedirs(PARTS, exist_ok=True)
     try:
-        regions = fn()
+        with time_limit(SOURCE_LIMIT_S if limit is None else limit):
+            regions = fn()
         part = {"source": name, "fetchedAt": now_utc().isoformat(timespec="seconds"), "ok": True, "error": None, "regions": regions}
-    except Exception as e:
+    except (Exception, SourceTimeout) as e:
         try:
             part = json.load(open(path)) if os.path.exists(path) else {"source": name, "fetchedAt": None, "regions": {}}
         except Exception:  # previous part is unreadable (half-written): start empty rather than crash
@@ -72,3 +121,9 @@ def run_part(name, fn):
     os.replace(tmp, path)
     print("wrote", path, "| ok:", part["ok"], "| regions:", {k: list(v) for k, v in part["regions"].items()})
     return part
+
+
+if __name__ == "__main__":  # refresh_all.sh: python3 scripts/ic_common.py mark-failed <part> "<reason>"
+    if len(sys.argv) >= 3 and sys.argv[1] == "mark-failed":
+        p = mark_failed(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "killed by refresh_all.sh time limit")
+        print(f"marked {sys.argv[2]} not-ok, previous data kept" if p else f"no previous {sys.argv[2]} part to mark")
